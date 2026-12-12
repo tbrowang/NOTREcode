@@ -12,7 +12,7 @@ costMicros }`.
 - `question`: what must be decided, in one question a yes or no answers.
 - `criteria`: the conditions a pass requires, each concrete and checkable.
 - `evidence`: what to judge — commands and their output, a diff, a receipt id.
-- `model`: the model this call judges with; defaults to `plugins.builtin.decide.config.model`, else the cheapest model
+- `model`: the model this call judges with; defaults to the `decide.model` setting, else the cheapest model
   this installation can call.
 
 Refusals: `DecideUndecided` when the rule layer is on, no rule or classifier decided, and `modelFallback` is off; `DecideNotConfigured` when no model can answer, and `DecideRefused` when the judge answered nothing
@@ -44,6 +44,8 @@ and their exit codes — every code `0` is a pass, any other code a fail — and
 `decidedBy: 'decide/rule'`, no HTTP call and no model turn. Evidence that marks a receipt `stale` abstains, and so
 does prose with no exit code: the layer never guesses a pass.
 
+`decide.rules` is one object setting, written whole: `notre config set decide.rules '{"modelFallback":true}'`. The fields:
+
 1. `decide.rules.enabled` — `false` by default.
 2. `decide.rules.modelFallback` — `false` by default. With the layer on and nothing proving the answer, the call
    refuses with `DecideUndecided` (a hint names the evidence shape and this setting) instead of spending a turn to
@@ -56,6 +58,9 @@ this installation. It is off by default because it spends one API call per uncac
 it is an `around` contribution, not a replacement: Jev answers first, and **abstains** — so the judge turn decides,
 exactly as it would without the classifier — on a missing key, a timeout, a refused status, an answer the client
 cannot read, or a spent budget. `decidedBy` says which of the two answered (`decide/jev` or `decide/judge-turn`).
+
+`decide.jev` is one object setting: `notre config set decide.jev '{"enabled":true,"credential":"secret:DSH_JEV_MEMORY"}'`
+writes the `plugins.builtin.decide.config.jev` section whole, so a partial write replaces it. The fields:
 
 1. `decide.jev.enabled` — `false` by default.
 2. `decide.jev.credential` — a `secret:ALIAS` reference, `secret:DSH_JEV_MEMORY` by default, so the key dshfiles

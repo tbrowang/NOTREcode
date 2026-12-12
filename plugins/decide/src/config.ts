@@ -9,7 +9,7 @@ const Endpoint = Schema.String.check(Schema.isPattern(/^https?:\/\//u, { message
 
 /** What the adapter uses when the config names nothing; every field below says the same in its description. */
 /**
- * `plugins.builtin.decide.config.rules`: a deterministic layer in front of Jev and the judge turn. Off by default, and
+ * `decide.rules` (the config document's `plugins.builtin.decide.config.rules` section): a deterministic layer in front of Jev and the judge turn. Off by default, and
  * when it is on the model fallback is off too: a rule decides, else Jev, else `DecideUndecided` — a plan step's guard
  * that cannot be proven should park with a reason, not spend a model turn to guess.
  */
@@ -39,7 +39,7 @@ export const jevDefaults = {
 } as const
 
 /**
- * `plugins.builtin.decide.config.jev`: TypeSafe's Jev classifier as a second opinion before the default judge turn.
+ * `decide.jev` (the config document's `plugins.builtin.decide.config.jev` section): TypeSafe's Jev classifier as a second opinion before the default judge turn.
  * Off by default: it spends an API call per uncached verdict on the owner's key. Every failure (no key, a timeout, a
  * refused status, an unreadable answer, an exhausted budget) abstains, so `decide.ask` falls back to the judge turn it
  * would have used anyway.
@@ -85,7 +85,7 @@ export const JevConfig = Schema.Struct({
 export type JevConfig = typeof JevConfig.Type
 
 /**
- * `plugins.builtin.decide.config.gates`: a judge in front of an operation, declared in config instead of code. Each
+ * `decide.gates` (the config document's `plugins.builtin.decide.config.gates` section): a judge in front of an operation, declared in config instead of code. Each
  * entry adds one `admit` guard to the operation it names: before the call runs, `decide.ask` reads the question, the
  * criteria and the call's input, and a `fail` refuses the call with the judge's reason. Empty by default: a gate spends
  * one judge call per guarded call.

@@ -103,10 +103,10 @@ const addressOf = (parts: ReadonlyArray<string>) => {
 
 const rejectedHint = (status: number) => {
   if (status === 401 || status === 403)
-    return 'Jev rejected the key: check the secret `decide.jev.credential` names (export NOTRECODE_SECRET_DSH_JEV_MEMORY), then retry. The judge turn decides meanwhile.'
+    return 'Jev rejected the key: check the `credential` field of the `decide.jev` setting (the alias resolves from `NOTRECODE_SECRET_<ALIAS>`), store it with `notre secrets set <ALIAS>`, then retry. The judge turn decides meanwhile.'
   if (status === 429)
-    return 'Jev rate limit reached: the judge turn decides until the limit clears; retry later, or lower `decide.jev.budget.calls` so calls are spread out.'
-  return `Jev answered HTTP ${status}: the judge turn decides meanwhile; retry, or turn decide.jev.enabled off.`
+    return 'Jev rate limit reached: the judge turn decides until the limit clears; retry later, or lower `budget.calls` in the `decide.jev` setting so calls are spread out.'
+  return `Jev answered HTTP ${status}: the judge turn decides meanwhile; retry, or turn Jev off with \`notre config unset decide.jev\`.`
 }
 
 /**
@@ -198,7 +198,7 @@ export const makeJevClassifier = (options: { readonly config: JevConfig; readonl
             onFailure: error => ({
               _tag: 'Missing' as const,
               message: error.message,
-              hint: error.hint ?? 'Write the key with `notre secrets set DSH_JEV_MEMORY`, or turn `decide.jev.enabled` off.',
+              hint: error.hint ?? 'Write the key with `notre secrets set DSH_JEV_MEMORY`, or turn Jev off with `notre config unset decide.jev`.',
             }),
             onSuccess: key => ({ _tag: 'Key' as const, key }),
           }),
@@ -212,7 +212,7 @@ export const makeJevClassifier = (options: { readonly config: JevConfig; readonl
           return yield* abstained(startedAt, address, {
             reason: 'budget',
             message: `decide.jev has spent its ${settings.budgetCalls} call(s) for the last ${Math.round(settings.budgetWindowMillis / 60_000)} minute(s)`,
-            hint: 'Raise `plugins.builtin.decide.config.jev.budget.calls`, or wait for the window to move; the judge turn decides meanwhile.',
+            hint: 'Raise `budget.calls` in the `decide.jev` setting (written as one object with `notre config set`), or wait for the window to move; the judge turn decides meanwhile.',
           })
         spent.push(now)
         const client = yield* HttpClient.HttpClient
@@ -268,12 +268,12 @@ export const makeJevClassifier = (options: { readonly config: JevConfig; readonl
               ? {
                   reason: 'timeout',
                   message: `Jev did not answer within ${settings.timeoutMillis} ms`,
-                  hint: 'Raise `plugins.builtin.decide.config.jev.timeoutMillis`, or let the judge turn decide; the verdict already falls back to it.',
+                  hint: 'Raise `timeoutMillis` in the `decide.jev` setting, or let the judge turn decide; the verdict already falls back to it.',
                 }
               : {
                   reason: 'transport',
                   message: 'Jev could not be reached',
-                  hint: 'Check the network or `plugins.builtin.decide.config.jev.endpoint`; the judge turn decides meanwhile.',
+                  hint: 'Check the network, or `endpoint` in the `decide.jev` setting; the judge turn decides meanwhile.',
                 },
           )
 
@@ -288,7 +288,7 @@ export const makeJevClassifier = (options: { readonly config: JevConfig; readonl
           return yield* abstained(startedAt, address, {
             reason: 'unreadable',
             message: 'Jev answered something this client cannot read',
-            hint: 'The endpoint changed its answer shape: check `plugins.builtin.decide.config.jev.endpoint`, or turn `decide.jev.enabled` off; the judge turn decides meanwhile.',
+            hint: 'The endpoint changed its answer shape: check `endpoint` in the `decide.jev` setting, or turn Jev off with `notre config unset decide.jev`; the judge turn decides meanwhile.',
           })
 
         const probability = sent.value.answers.verdict.noul

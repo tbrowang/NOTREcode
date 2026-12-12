@@ -73,7 +73,10 @@ describe('decide', () => {
           const failure = yield* Effect.flip(kernel.invoke(decideAsk, { question: 'is it done?', criteria: 'the suite passes' }).pipe(withInvocation(alice)))
           assert.strictEqual(failure._tag, 'DecideRefused')
           assert.strictEqual(failure._tag === 'DecideRefused' ? failure.reason : '', 'unreadable')
-          assert.include(failure._tag === 'DecideRefused' ? failure.hint : '', 'plugins.builtin.decide.config.model')
+          const hint = failure._tag === 'DecideRefused' ? failure.hint : ''
+          // The hint names the setting `notre config set` accepts, not the config document's own path.
+          assert.include(hint, 'decide.model')
+          assert.notInclude(hint, 'plugins.builtin')
         }),
     })
   })

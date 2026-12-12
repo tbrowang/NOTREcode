@@ -88,7 +88,10 @@ describe('Jev classifier', () => {
       assert.strictEqual(attempt._tag, 'Abstained')
       if (attempt._tag !== 'Abstained') return
       assert.strictEqual(attempt.reason, 'timeout')
-      assert.include(attempt.hint, 'decide.config.jev.timeoutMillis')
+      // The hint names the setting `notre config set` accepts, not the config document's own path.
+      assert.include(attempt.hint, 'decide.jev')
+      assert.include(attempt.hint, 'timeoutMillis')
+      assert.notInclude(attempt.hint, 'plugins.builtin')
       assert.lengthOf(server.requests, 1)
       assert.deepInclude(classifier.calls()[0], { outcome: 'abstained', abstain: 'timeout', verdict: null, inputTokens: null })
       // The endpoint answered only now: released so its handler ends with the test.
@@ -144,11 +147,17 @@ describe('Jev classifier', () => {
       const refused = yield* makeJevClassifier({ config: { enabled: true, endpoint: `${server.baseUrl}/jev/refused` }, resolveSecret: resolveKey })
       const rejected = yield* refused.ask(asked).pipe(Effect.provide(FetchHttpClient.layer))
       assert.strictEqual(rejected._tag === 'Abstained' ? rejected.reason : '', 'status')
-      assert.include(rejected._tag === 'Abstained' ? rejected.hint : '', 'decide.jev.credential')
+      const rejectedHint = rejected._tag === 'Abstained' ? rejected.hint : ''
+      assert.include(rejectedHint, 'decide.jev')
+      assert.include(rejectedHint, 'credential')
+      assert.notInclude(rejectedHint, 'plugins.builtin')
       const garbage = yield* makeJevClassifier({ config: { enabled: true, endpoint: `${server.baseUrl}/jev/garbage` }, resolveSecret: resolveKey })
       const unreadable = yield* garbage.ask(asked).pipe(Effect.provide(FetchHttpClient.layer))
       assert.strictEqual(unreadable._tag === 'Abstained' ? unreadable.reason : '', 'unreadable')
-      assert.include(unreadable._tag === 'Abstained' ? unreadable.hint : '', 'decide.config.jev.endpoint')
+      const unreadableHint = unreadable._tag === 'Abstained' ? unreadable.hint : ''
+      assert.include(unreadableHint, 'decide.jev')
+      assert.include(unreadableHint, 'endpoint')
+      assert.notInclude(unreadableHint, 'plugins.builtin')
     }),
   )
 
@@ -190,7 +199,10 @@ describe('Jev classifier', () => {
       assert.strictEqual(first._tag, 'Classified')
       const second = yield* classifier.ask({ ...asked, evidence: 'second receipt' }).pipe(Effect.provide(FetchHttpClient.layer))
       assert.strictEqual(second._tag === 'Abstained' ? second.reason : '', 'budget')
-      assert.include(second._tag === 'Abstained' ? second.hint : '', 'decide.config.jev.budget.calls')
+      const budgetHint = second._tag === 'Abstained' ? second.hint : ''
+      assert.include(budgetHint, 'decide.jev')
+      assert.include(budgetHint, 'budget.calls')
+      assert.notInclude(budgetHint, 'plugins.builtin')
       assert.lengthOf(server.requests, 1)
     }),
   )
