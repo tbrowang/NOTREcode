@@ -1613,54 +1613,53 @@ export const Timeline = TimelineDef.make({
             onEmit: openedPanel,
           })
         : []
-      return [
-        h.div
-          .key(row.key)
-          .class(styles.process)
-          .attr('data-part', 'tool')
-          .attr('data-call', row.callId)
-          .attr('data-status', row.status)
-          .children(
-            meta.length === 0
-              ? head
-              : h.div.class(styles.toolHeadRow).children(
-                  head,
-                  h.span
-                    .class(styles.toolMeta)
-                    .attr('data-part', 'tool-meta')
-                    .children(...meta),
-                ),
-            open
-              ? h.div
-                  .attr('id', bodyId)
-                  .class(styles.toolBody)
-                  .attr('data-part', 'tool-body')
-                  .children(
-                    ...(body.length > 0
-                      ? body
-                      : [
-                          h.pre.class(styles.toolPre).children(Format.prettyJson(row.input)),
-                          ...(row.result === undefined
-                            ? []
-                            : [
-                                // The pictures the tool answered with (a screenshot, an image it read), above its JSON.
-                                ...TimelineRead.toolImages(row.result.output).map(image =>
-                                  embedView(
-                                    { kind: 'image', uri: image.uri, name: 'Tool image', alt: '' },
-                                    image.uri,
-                                    image.width === null || image.height === null
-                                      ? noNamedMedia
-                                      : { ...noNamedMedia, sizes: { [image.uri]: { width: image.width, height: image.height } } },
-                                  ).key(`${row.callId}:${image.uri}`),
-                                ),
-                                h.pre.class(classes(styles.toolPre, row.result.isError && styles.toolError)).children(Format.prettyJson(row.result.output)),
-                              ]),
-                        ]),
-                  )
-              : h.div.attr('id', bodyId).attr('hidden', ''),
-          ),
-        ...(card.length === 0 ? [] : [h.div.key(`${row.key}:card`).children(...card)]),
-      ]
+      const callRow = h.div
+        .key(row.key)
+        .class(styles.process)
+        .attr('data-part', 'tool')
+        .attr('data-call', row.callId)
+        .attr('data-status', row.status)
+        .children(
+          meta.length === 0
+            ? head
+            : h.div.class(styles.toolHeadRow).children(
+                head,
+                h.span
+                  .class(styles.toolMeta)
+                  .attr('data-part', 'tool-meta')
+                  .children(...meta),
+              ),
+          open
+            ? h.div
+                .attr('id', bodyId)
+                .class(styles.toolBody)
+                .attr('data-part', 'tool-body')
+                .children(
+                  ...(body.length > 0
+                    ? body
+                    : [
+                        h.pre.class(styles.toolPre).children(Format.prettyJson(row.input)),
+                        ...(row.result === undefined
+                          ? []
+                          : [
+                              // The pictures the tool answered with (a screenshot, an image it read), above its JSON.
+                              ...TimelineRead.toolImages(row.result.output).map(image =>
+                                embedView(
+                                  { kind: 'image', uri: image.uri, name: 'Tool image', alt: '' },
+                                  image.uri,
+                                  image.width === null || image.height === null
+                                    ? noNamedMedia
+                                    : { ...noNamedMedia, sizes: { [image.uri]: { width: image.width, height: image.height } } },
+                                ).key(`${row.callId}:${image.uri}`),
+                              ),
+                              h.pre.class(classes(styles.toolPre, row.result.isError && styles.toolError)).children(Format.prettyJson(row.result.output)),
+                            ]),
+                      ]),
+                )
+            : h.div.attr('id', bodyId).attr('hidden', ''),
+        )
+      // A tool whose own card draws the row (a plan card's header) gets no generic row above it.
+      return [...(view?.row === 'hidden' ? [] : [callRow]), ...(card.length === 0 ? [] : [h.div.key(`${row.key}:card`).children(...card)])]
     }
 
     /**

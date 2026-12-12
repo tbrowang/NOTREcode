@@ -1,11 +1,12 @@
 import { Command, Component, UiSchema } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 import { Button } from '@effect/ui-kit'
+import { css } from '@notrecode/design/css'
 import { TextKit } from '@notrecode/runtime-contracts/text'
 import { IslandEvents, type IslandModule, IslandParams } from '@notrecode/web-plugin'
 import { KernelClient } from '@notrecode/web-plugin/client'
 import { describeError } from '@notrecode/web-plugin/errors'
-import { stepTrail as styles } from '@notrecode/web-plugin/step-trail'
+import { stepTrail } from '@notrecode/web-plugin/step-trail'
 import { Effect, Option, Schema } from 'effect'
 import { type PlanStatus, PlanView, todosGet } from '../contracts.ts'
 
@@ -13,9 +14,9 @@ import { type PlanStatus, PlanView, todosGet } from '../contracts.ts'
  * DSH's plan card, in the transcript under the plan's own tool row (`timeline.card:todos.write`): the steps of the
  * thread's plan as flat rows — a status glyph, the step's title, and how long it took on the right — with the step in
  * flight in the foreground and the done ones muted. dshfiles drew it as a `ToolCard` with a `StepTrail` inside
- * (`@dshfiles/agent-plan` 0.1.0 `src/plan-card.tsx` + `src/plan-steps.tsx`, MIT); notrecode's tool row above the card is
- * already the card's header ("Plan · 3 steps · Step 2 of 3"), so the body carries no frame, no radius and no title: a box
- * inside a box was the part of DSH's version that read as a widget sitting in a conversation.
+ * (`@dshfiles/agent-plan` 0.1.0 `src/plan-card.tsx` + `src/plan-steps.tsx`, MIT); the port keeps DSH's one header row
+ * ("Plan · Step 4 of 4 · the step in flight", the count right) but draws it itself, so the timeline's generic tool row is
+ * hidden for this tool (`ToolView.row = 'hidden'`): one line, no band, no second "Plan".
  *
  * Three improvements over the reference, each on purpose:
  *
@@ -132,6 +133,68 @@ const foldAt = 6
 
 const statusWords = { completed: 'done', in_progress: 'in progress', pending: 'pending' } as const
 
+/**
+ * The card's own seat and header. The row is a three-column grid (glyph, title, time) rather than a flex line, so a title
+ * that wraps at 390 px keeps its glyph on the first line and the time on that same line in a fixed right column (52 px,
+ * never a line break); the hairline between two glyphs (border-strong) is the sequence DSH's trail reads as, and it runs
+ * glyph-bottom to next glyph-top so it follows any row height.
+ */
+const styles = {
+  card: stepTrail.card,
+  list: stepTrail.list,
+  control: stepTrail.control,
+  glyph: stepTrail.glyph,
+  pending: stepTrail.pending,
+  current: stepTrail.current,
+  row: css.class({
+    position: 'relative',
+    display: 'grid',
+    gridTemplateColumns: '14px minmax(0, 1fr) auto',
+    columnGap: 1,
+    alignItems: 'start',
+    minHeight: '24px',
+    fontSize: 'sm',
+    lineHeight: 'snug',
+    color: 'fg-muted',
+    // A phone aligns the time to the first line's baseline, so a wrapped title leaves it at the top, not centred.
+    phone: { alignItems: 'baseline', minHeight: '32px', gridTemplateColumns: '14px minmax(0, 1fr) 52px' },
+    // The sequence: a hairline from this glyph to the next one, at the glyph's centre.
+    '&:not(:last-child)::after': {
+      content: '""',
+      position: 'absolute',
+      left: '6.5px',
+      top: '16px',
+      bottom: '-2px',
+      width: '1px',
+      backgroundColor: 'border-strong',
+    },
+  }),
+  // The glyph and the time sit on the row's first text line: 2 px of a 14 px glyph centres it in an 18 px line box.
+  glyphSeat: css.class({ alignSelf: 'start', marginBlockStart: '2px' }),
+  // The mask art leaves a 24-viewBox disc at 75 % of the 14 px seat; scale it up so the glyph itself reads 14 px, like
+  // DSH's discs (a transform, so the row's layout stays put).
+  glyphScale: css.class({ transform: 'scale(1.3)' }),
+  glyphCurrent: css.class({ color: 'fg' }),
+  label: css.class({ minWidth: 0, overflowWrap: 'anywhere' }),
+  duration: css.class({
+    marginBlockStart: '2px',
+    fontFamily: 'mono',
+    fontSize: '2xs',
+    fontVariantNumeric: 'tabular-nums',
+    color: 'fg-subtle',
+    textAlign: 'end',
+    whiteSpace: 'nowrap',
+    phone: { marginBlockStart: 0 },
+  }),
+  /** DSH's one header row on the tool's own line (the generic tool row is hidden for this tool): no band, no frame. */
+  header: css.class({ display: 'flex', alignItems: 'baseline', gap: 0.5, minHeight: '24px', fontSize: 'sm', lineHeight: 'snug', fontFamily: 'sans' }),
+  headerLine: css.class({ flex: '1 1 0', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', color: 'fg' }),
+  headerName: css.class({ color: 'fg' }),
+  headerMeta: css.class({ color: 'fg-muted' }),
+  headerCurrent: css.class({ color: 'fg', fontWeight: 'medium' }),
+  headerCount: css.class({ flex: 'none', marginInlineStart: 'auto', color: 'fg-muted', fontSize: 'xs', fontVariantNumeric: 'tabular-nums' }),
+}
+
 const PlanCardState = Schema.Struct({
   /** What the call's own result answered, else what the last read answered; `null` before the first one and on a failure. */
   plan: Schema.NullOr(PlanView),
@@ -169,12 +232,15 @@ export const PlanCardNoDeps = PlanCardDef.make({
         )
     const plan = model.plan
     const folded = PlanCardModel.window({ rows: PlanCardModel.rows({ plan }), limit: foldAt, all: model.open })
+    // DSH's header names the step in flight; a finished plan has none, so its label ("4 of 4 done") stands alone.
+    const currentTitle = plan.current === null ? '' : (plan.steps[plan.current - 1]?.content ?? '')
     const glyphClass = (row: PlanRow): string =>
       [
-        styles.glyph[row.status],
-        row.status === 'completed' ? styles.done : '',
+        row.status === 'completed' ? stepTrail.glyph.checked : styles.glyph[row.status],
         row.status === 'pending' ? styles.pending : '',
-        row.current ? styles.current : '',
+        row.current ? styles.glyphCurrent : '',
+        styles.glyphSeat,
+        styles.glyphScale,
       ]
         .filter(part => part !== '')
         .join(' ')
@@ -183,6 +249,22 @@ export const PlanCardNoDeps = PlanCardDef.make({
       .attr('data-plan-done', plan.done ? '' : undefined)
       .class(styles.card)
       .children(
+        h.div
+          .class(styles.header)
+          .attr('data-plan-header', '')
+          .children(
+            h.span
+              .class(styles.headerLine)
+              .children(
+                h.span.class(styles.headerName).children('Plan'),
+                h.span.class(styles.headerMeta).children(` · ${plan.label}${currentTitle === '' ? '' : ' · '}`),
+                ...(currentTitle === '' ? [] : [h.span.class(styles.headerCurrent).children(currentTitle)]),
+              ),
+            h.span
+              .class(styles.headerCount)
+              .attr('data-plan-count', '')
+              .children(`${String(plan.completed)}/${String(plan.total)}`),
+          ),
         h.ol
           .class(styles.list)
           .attr('aria-label', 'Plan steps')

@@ -15,6 +15,19 @@ const glyphBase = {
   maskSize: 'contain',
 } as const
 
+/** The one plan/run header band: what the call did, its meta muted, the aggregate right-aligned (the workflow card). */
+const headingBase = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 0.5,
+  paddingInline: 1,
+  minHeight: '32px',
+  borderRadius: 'sm',
+  backgroundColor: 'bg-hover',
+  fontSize: 'sm',
+  fontFamily: 'sans',
+} as const
+
 export const stepTrail = {
   card: css.class({ display: 'flex', flexDirection: 'column', gap: 0.5, paddingBlock: 0.5, minWidth: 0 }),
   // No frame: the tool row above is the card's header, and DSH's box-in-a-box is the part this port drops.
@@ -30,7 +43,23 @@ export const stepTrail = {
     color: 'fg-muted',
     phone: { minHeight: '32px', alignItems: 'center' },
   }),
-  current: css.class({ color: 'fg', fontWeight: 'medium' }),
+  heading: css.class({ ...headingBase, phone: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', paddingBlock: 0.5 } }),
+  headingTitle: css.class({ minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', fontWeight: 'medium', color: 'fg' }),
+  headingMeta: css.class({ flex: 'none', color: 'fg-muted', fontSize: 'xs', fontWeight: 'normal' }),
+  // No color: the workflow card says its own (a failure's ink, a quiet count); the placement is the shared part.
+  headingAggregate: css.class({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 0.5,
+    marginInlineStart: 'auto',
+    flex: 'none',
+    fontSize: 'xs',
+    fontWeight: 'medium',
+    fontVariantNumeric: 'tabular-nums',
+    // A phone keeps a long aggregate (a workflow's "Failed 1 of 4") on its own line under the title.
+    phone: { gridColumn: '1 / -1', marginInlineStart: 0 },
+  }),
+  current: css.class({ color: 'fg', fontWeight: 'semibold' }),
   label: css.class({ flex: '1 1 0px', minWidth: 0, overflowWrap: 'anywhere' }),
   duration: css.class({ flex: '0 0 auto', fontFamily: 'mono', fontSize: '2xs', fontVariantNumeric: 'tabular-nums', color: 'fg-subtle' }),
   done: css.class({ color: 'success-ink' }),
@@ -50,6 +79,10 @@ export const stepTrail = {
     }),
     pending: css.class(glyphBase, {
       maskImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3C/svg%3E")`,
+    }),
+    // A done step reads as DSH's solid disc, its check knocked out: the row's wash shows through, so it works on hover.
+    checked: css.class(glyphBase, {
+      maskImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM7.7 12 9 10.7l2 2 3.3-3.3 1.3 1.3-4.6 4.6Z'/%3E%3C/svg%3E")`,
     }),
   },
   // The one control in the card: 28 px on a pointer, 44 on a phone, never a filled button (nothing here writes).

@@ -14,8 +14,8 @@ import { Effect } from 'effect'
  * six steps folded to a six-row window that one button opens.
  *
  * dshfiles' `PlanCard` + `StepTrail` (`@dshfiles/agent-plan` 0.1.0, MIT) draw this card inside their `ToolCard`; here the
- * timeline's own tool row is the header, so the card is the list alone. The rendering model is pinned in
- * `plugins/agent-plan/test/plan-card-rows.test.ts`; this file proves the island draws it.
+ * timeline's own tool row keeps the tool's name and the card draws DSH's header line above the rows. The rendering model
+ * is pinned in `plugins/agent-plan/test/plan-card-rows.test.ts`; this file proves the island draws it.
  */
 
 const step = (content: string, status: PlanStep['status'], elapsedMs: number | null = null): PlanStep => ({
@@ -69,6 +69,9 @@ describe('the plan card in the transcript', () => {
         ['completed', 'in_progress', 'pending'],
       )
       scene.expect(Locator.attr('aria-label', 'Plan steps')).toHaveText(/Read the bug.*Fix it.*Prove it/su)
+      // One header row: the plan, the step in flight and its title, the count on the right (owner round 3).
+      scene.expect(Locator.attr('data-plan-header')).toHaveText(/Plan · Step 2 of 3 · Fix it/su)
+      scene.expect(Locator.attr('data-plan-count')).toHaveText('1/3')
       // DSH's reading: the done step's time, the running step's time so far, nothing for a step that never started.
       assert.deepStrictEqual(
         Locator.all(scene.root, Locator.attr('data-duration')).map(row => Locator.textOf(row)),

@@ -830,7 +830,9 @@ export const UiContribution = Schema.Union([
    * that sums up the call (`summary`) and the one that sums up its answer (`result`). Each is a list of templates over
    * the call, `{input.path}` or `exit {output.exitCode}` (a path's `.length` counts a list); the first whose every
    * field is there is drawn. The plugin that owns the tool contributes it, core tools included (PRINCIPLES 11); a tool
-   * nobody describes gets the generic row. What the opened row shows is the `timeline.tool.body:<tool>` slot.
+   * nobody describes gets the generic row. What the opened row shows is the `timeline.tool.body:<tool>` slot. A tool whose
+   * own card draws the row (DSH's plan card carries its header) declares `row: 'hidden'`: the timeline then draws only the
+   * card, and the plugin's `timeline.card:<tool>` is the row.
    */
   Schema.TaggedStruct('ToolView', {
     plugin: Schema.NonEmptyString,
@@ -841,6 +843,11 @@ export const UiContribution = Schema.Union([
     icon: Schema.optionalKey(Schema.String),
     summary: Schema.optionalKey(Schema.Array(Schema.String)),
     result: Schema.optionalKey(Schema.Array(Schema.String)),
+    /**
+     * `hidden`: the tool's own `timeline.card:<tool>` draws the row (a card that carries its header), so the timeline
+     * draws no generic row and only the card. Any other value is the usual tool row.
+     */
+    row: Schema.optionalKey(Schema.Literals(['hidden'])),
     /**
      * How a run of consecutive calls names this tool's share (DSH's process groups): `Ran` 2 `commands`, `read` 1
      * `file`. Tools with the same three words count together; a tool without one counts as a tool called.

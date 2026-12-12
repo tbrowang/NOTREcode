@@ -26,10 +26,21 @@ radius, because the part of DSH's `ToolCard` that read as a widget sitting in a 
 
 The body is one row per step: a 14 px status glyph (`StepGlyph`'s check, ring-with-dot and hollow ring as masks), the
 step's title, and how long it took on the right (`TextKit.duration`: `12s`, `2m 01s`), with the step in flight in the
-foreground and the done ones muted. A plan longer than six steps folds to a six-row window around the step in flight with
-one "Show all N steps" button (44 px on a phone); the button reads the plan again when it opens. A step that never started
-shows no duration rather than `0ms`. Rows carry `data-status`, `data-current` and an accessible name
-("Step 2: Fix it, in progress"), and the list is an ordered list labelled "Plan steps".
+foreground and the done ones muted. Done steps use a solid disc whose check is knocked out (DSH's disc, in the muted
+foreground); the step in flight keeps the bullseye and a semibold title, and a step nobody started keeps the hollow ring.
+A hairline in the strong border colour connects each glyph to the next, so the rows read as one sequence.
+
+The card's own header names the call the way DSH does — "Plan · Step 4 of 4 · Queue green revision and verify landing",
+its title truncated to the one line, the count (`3/4`) right-aligned and muted — drawn in the tool row's place: the
+tool's generic timeline row is hidden for it (`ToolView.row` is `'hidden'`, the TUI still reads its label), so there is
+no band, no frame and no second "Plan" line, and the header is sans.
+
+A plan longer than six steps folds to a six-row window around the step in flight with one "Show all N steps" button
+(44 px on a phone); the button reads the plan again when it opens. A step that never started shows no duration rather
+than `0ms`. Rows carry `data-status`, `data-current` and an accessible name ("Step 2: Fix it, in progress"), the header
+carries `data-plan-header`/`data-plan-count`, and the list is an ordered list labelled "Plan steps". At 390 px a row is a
+three-column grid (glyph, title, fixed 52 px time column, no line break in a time) with the glyph on the first title line
+and the time baseline-aligned to that same first line when the title wraps; the header's `3/4` stays in its right column.
 
 The card draws the plan **this call wrote**, decoded from the call's own result: the timeline passes a card the call it sits
 under (`timeline.card` items get `input`, `output` and `isError`, like a row's body), so a thread that rewrote its plan shows
@@ -37,8 +48,10 @@ each write's plan where it happened instead of the latest one repeated under eve
 back to `todos.get` once at mount, and an expand reads it again; it never polls. Two instances are two threads, so one
 never shows the other's plan; a thread with no plan draws nothing, and a failed read keeps its seat as a quiet retry that
 says why. Proof: [`test/plan-card-rows.test.ts`](test/plan-card-rows.test.ts) pins the rendering model
-(the plan → rows, the fold, the empty plan) and
-[`apps/web/test/agent-plan-card.effect.test.ts`](../../apps/web/test/agent-plan-card.effect.test.ts) draws the island.
+(the plan → rows, the fold, the empty plan),
+[`apps/web/test/agent-plan-card.effect.test.ts`](../../apps/web/test/agent-plan-card.effect.test.ts) draws the island, and
+[`apps/web/test/plan-card.system.test.ts`](../../apps/web/test/plan-card.system.test.ts) captures it in the real
+transcript at 1280 and 390 px (screenshots in [`apps/web/artifacts/timeline/`](../../apps/web/artifacts/timeline/)).
 
 ## Configuration (`plugins.builtin.agent-plan.config`)
 

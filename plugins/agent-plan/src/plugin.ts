@@ -84,15 +84,15 @@ export const agentPlanPlugin = (options: AgentPlanOptions = {}) =>
 
       // The pinned step is off by this installation's setting, and a kernel without the layout plugin skips it
       // (`contributeUi` is guarded): the plans and their tools still load.
-      // The plan tool's timeline row reads as the plan it wrote, with or without the pinned step.
+      // The plan tool's timeline row is the card's own header (owner round 3: one row, no band, no separate "Plan"
+      // line): the ToolView keeps the tool's name for the TUI and the picker, and the timeline draws only the card.
       const planView = {
         _tag: 'ToolView',
         plugin: 'agent-plan',
         id: 'agent-plan.view.todos.write',
         tool: 'todos.write',
         label: 'Plan',
-        summary: ['{input.todos.length} steps'],
-        result: ['{output.label}'],
+        row: 'hidden',
       } as const
       const chips = [...(settings.pinnedStep === false ? [] : [planStepChip]), ...(settings.progressChip === true ? [planProgressChip] : [])]
       // The transcript card is not a setting: a plan the turn wrote is the plan the conversation shows.

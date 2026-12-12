@@ -279,8 +279,10 @@ export const openSession = (
      * A page at a viewport on any path of the dev server, not waiting for a connection (the pairing page has none).
      * `serviceWorkers: 'block'` keeps the app's offline worker out: a page whose documents a test rewrites through
      * `page.route` needs it, because Playwright never routes a request the worker answers (playwright#1090).
+     * `navigationTimeout` raises Playwright's 30 s `goto` budget: the first page of a cold dev server compiles the app
+     * in that budget, which a loaded test host (and its own shard) overruns; a test that navigates cold names 90 s.
      */
-    const openAt = (viewport: Viewport, path: string, options: { readonly serviceWorkers?: 'allow' | 'block' } = {}) =>
+    const openAt = (viewport: Viewport, path: string, options: { readonly serviceWorkers?: 'allow' | 'block'; readonly navigationTimeout?: number } = {}) =>
       Effect.promise(async () => {
         const page = await browser.newPage({
           viewport: { width: viewport.width, height: viewport.height },
@@ -292,7 +294,7 @@ export const openSession = (
         })
         await remember(page)
         page.on('pageerror', error => pageErrors.push(error.message))
-        await page.goto(`${ready.url}${path}`)
+        await page.goto(`${ready.url}${path}`, options.navigationTimeout === undefined ? {} : { timeout: options.navigationTimeout })
         return page
       })
     return { paths, open, openAt, pageErrors, home }

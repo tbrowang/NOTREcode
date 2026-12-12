@@ -53,31 +53,9 @@ const styles = {
     lineHeight: 'snug',
     phone: { minHeight: '32px' },
   }),
-  heading: css.class({
-    display: 'flex',
-    alignItems: 'center',
-    gap: 0.5,
-    paddingInline: 1,
-    minHeight: '32px',
-    borderRadius: 'sm',
-    backgroundColor: 'bg-hover',
-    fontSize: 'sm',
-    fontFamily: 'sans',
-    phone: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', paddingBlock: 0.5 },
-  }),
-  title: css.class({ minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', fontWeight: 'medium', color: 'fg' }),
-  count: css.class({ flex: 'none', color: 'fg-muted', fontSize: 'xs' }),
-  aggregate: css.class({
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: 0.5,
-    marginInlineStart: 'auto',
-    flex: 'none',
-    fontSize: 'xs',
-    fontWeight: 'medium',
-    fontVariantNumeric: 'tabular-nums',
-    phone: { gridColumn: '1 / -1', marginInlineStart: 0 },
-  }),
+  heading: stepTrail.heading,
+  title: stepTrail.headingTitle,
+  count: stepTrail.headingMeta,
   link: css.class({
     width: '100%',
     fontFamily: 'sans',
@@ -129,7 +107,7 @@ export const WorkflowCardNoDeps = Html.component({
         h.div.class(styles.heading).children(
           h.span.class(styles.title).attr('data-tip', model.title).children(model.title),
           h.span.class(styles.count).children(`· ${total} ${members.length === 1 ? 'member' : 'members'}`),
-          h.span.class(`${styles.aggregate} ${failed > 0 ? styles.failed : styles.quiet}`).children(
+          h.span.class(`${stepTrail.headingAggregate} ${failed > 0 ? styles.failed : styles.quiet}`).children(
             h
               .span()
               .class(failed > 0 ? glyph.failed : running ? stepTrail.glyph.in_progress : glyph.done)

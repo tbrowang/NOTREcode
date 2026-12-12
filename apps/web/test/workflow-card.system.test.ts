@@ -78,7 +78,8 @@ describe('web: workflow card', () => {
             yield* notreCli(home, ['ops', 'run', 'threads.import', JSON.stringify({ document, asNew: true }), '--json']),
           )
           for (const viewport of viewports) {
-            const page = yield* openAt(viewport, `/?thread=${encodeURIComponent(parent.id)}`)
+            // A cold dev server compiles the app inside `goto`; the 30 s default is what a loaded test host overruns.
+            const page = yield* openAt(viewport, `/?thread=${encodeURIComponent(parent.id)}`, { navigationTimeout: 90_000 })
             yield* seeVisible(page, '[data-workflow] [data-status="failed"]', 30000)
             const card = page.locator('[data-workflow]')
             yield* seeVisible(page, '[data-workflow] :text-is("Failed 1 of 4")')
