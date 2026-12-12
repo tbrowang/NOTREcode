@@ -33,6 +33,21 @@ export const planProgressChip = {
 } satisfies UiContribution
 
 /**
+ * The plan card in the transcript, under the plan tool's own row (`timeline.card:todos.write`): DSH's plan card (owner
+ * 2026-12-12, `dsh-cards` batch), the steps as flat rows with a status glyph, the step's title and how long it took, the
+ * step in flight in the foreground, and a fold for a plan longer than six steps. An island, so the page loads it from
+ * the plugin's own `./ui/plan-card` export; the row above it is the card's header, so the body carries no frame.
+ */
+export const planCallCard = {
+  _tag: 'SlotItem',
+  plugin: 'agent-plan',
+  slot: 'timeline.card:todos.write',
+  id: 'agent-plan.plan-card',
+  title: 'Plan',
+  source: { _tag: 'Island', module: '@notrecode/agent-plan/ui/plan-card' },
+} satisfies UiContribution
+
+/**
  * The context column's Plan card (owner round 39; the round 38 header decision moves the plan step out of the header):
  * "Step 2 of 5" and every step with its mark, shown while a step is still to do. Steps done since the viewer last read
  * the thread are counted beside the title.

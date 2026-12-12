@@ -7,7 +7,7 @@ import { SqlClient } from 'effect/sql'
 import { AgentPlanOptions, NoThread, operations, type PlanView, todosGet, todosWrite } from './contracts.ts'
 import { PlanProgress, type PlanWrite } from './progress.ts'
 import { makePlanStore, migrations } from './store.ts'
-import { planCard, planProgressChip, planStepChip } from './ui-metadata.ts'
+import { planCallCard, planCard, planProgressChip, planStepChip } from './ui-metadata.ts'
 
 const exposures = exposeTools({
   name: 'agent-plan',
@@ -95,7 +95,8 @@ export const agentPlanPlugin = (options: AgentPlanOptions = {}) =>
         result: ['{output.label}'],
       } as const
       const chips = [...(settings.pinnedStep === false ? [] : [planStepChip]), ...(settings.progressChip === true ? [planProgressChip] : [])]
-      const ui = [contributeUi({ plugin: 'agent-plan', entries: [...chips, planView, planCard] })]
+      // The transcript card is not a setting: a plan the turn wrote is the plan the conversation shows.
+      const ui = [contributeUi({ plugin: 'agent-plan', entries: [...chips, planView, planCallCard, planCard] })]
 
       return [
         contribute(todosWrite).impl({

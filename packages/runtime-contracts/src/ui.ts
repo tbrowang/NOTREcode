@@ -108,7 +108,7 @@ export const slotCatalog: ReadonlyArray<SlotCatalogEntry> = [
     params: ['threadId', 'working'],
     what: 'Under a thread row in the thread list: what its running turn started (its subagents).',
   },
-  { name: 'timeline.card:<tool>', params: ['threadId', 'callId'], what: 'Under every timeline row of that tool.' },
+  { name: 'timeline.card:<tool>', params: ['threadId', 'callId', 'input', 'output', 'isError'], what: 'Under every timeline row of that tool.' },
   {
     name: 'timeline.tool.body:<tool>',
     params: ['threadId', 'callId', 'tool', 'input', 'output', 'isError'],

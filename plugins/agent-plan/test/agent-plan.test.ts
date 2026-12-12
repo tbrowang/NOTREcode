@@ -159,8 +159,8 @@ describe('pinned step (Effect UI island in the thread header, drawn in apps/web/
       }).pipe(Effect.provide(SqlitePlatform.node({ filename })))
       assert.deepStrictEqual(
         off.filter(entry => entry.plugin === 'agent-plan').map(entry => entry.id),
-        ['agent-plan.view.todos.write', 'plan'],
-        'pinnedStep: false contributes no pinned step (the plan tool keeps its timeline row, the context column its card)',
+        ['agent-plan.view.todos.write', 'agent-plan.plan-card', 'plan'],
+        'pinnedStep: false contributes no pinned step (the plan tool keeps its timeline row and its transcript card, the context column its card)',
       )
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   )
@@ -183,8 +183,8 @@ describe('pinned step (Effect UI island in the thread header, drawn in apps/web/
       }).pipe(Effect.provide(SqlitePlatform.node({ filename })))
       assert.deepStrictEqual(
         off.filter(entry => entry.plugin === 'agent-plan').map(entry => entry._tag),
-        ['ToolView', 'ContextCard'],
-        'both chips off: the plan tool keeps its timeline row and the context column its card',
+        ['ToolView', 'SlotItem', 'ContextCard'],
+        'both chips off: the plan tool keeps its timeline row, its transcript card and the context column its card',
       )
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   )

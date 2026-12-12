@@ -1582,9 +1582,17 @@ export const Timeline = TimelineDef.make({
       // two hosts under one key made the whole timeline fail to draw.
       // A card or an opened body may open a panel (a 3D view of the file a tool showed) or run a page command, as a
       // row's meta can: the same handler, so no card needs the shell to know it.
+      // The call travels with the card too: a card that draws what this call produced (the plan a write recorded) reads
+      // it here instead of asking a read for the thread's latest state.
       const card = slotItems(h, {
         slot: `timeline.card:${row.tool}`,
-        params: { threadId: facts.threadId, callId: row.callId },
+        params: {
+          threadId: facts.threadId,
+          callId: row.callId,
+          input: JSON.stringify(row.input),
+          output: row.result === undefined ? '' : JSON.stringify(row.result.output),
+          isError: row.result?.isError === true ? 'true' : 'false',
+        },
         key: `card:${row.key}`,
         onEmit: openedPanel,
       })

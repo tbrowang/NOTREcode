@@ -17,6 +17,29 @@ The thread defaults to the caller's scope (an agent's own thread); otherwise `No
 
 A `SlotItem` in `thread.composer.dock` (`contributeUi`, before the goal), source `{ _tag: 'Island', module: '@notrecode/agent-plan/ui/plan' }` ([`src/ui-metadata.ts`](src/ui-metadata.ts)): an Effect UI island the page loads from this package's `./ui/plan` export the first time the dock draws it, so none of it rides the entry chunk. The slot passes `{ threadId }`; `init` runs a `todos.get` Command, and opening the chip runs it again. The chip is a 44 px button with `aria-expanded`; the list is an ordered list with a status label per step for screen readers, and a phone keeps the counter in the pill while the list keeps the steps. It renders nothing while the thread has no plan or the plan is done and closed. Proof: [`apps/web/test/agent-plan-chip.effect.test.ts`](../../apps/web/test/agent-plan-chip.effect.test.ts) and [`apps/web/test/plan-step.system.test.ts`](../../apps/web/test/plan-step.system.test.ts) (screenshots in [`apps/web/artifacts/plan-step/`](../../apps/web/artifacts/plan-step/)).
 
+## UI: the plan card in the transcript
+
+A `SlotItem` at `timeline.card:todos.write` (owner 2026-12-12, `dsh-cards`): DSH's plan card drawn under the plan tool's
+own row, so a thread reads the plan where it was written instead of only in a chip. `source: { _tag: 'Island', module:
+'@notrecode/agent-plan/ui/plan-card' }`, and the row above it is the card's header — the body has no title, no frame and no
+radius, because the part of DSH's `ToolCard` that read as a widget sitting in a conversation was the box.
+
+The body is one row per step: a 14 px status glyph (`StepGlyph`'s check, ring-with-dot and hollow ring as masks), the
+step's title, and how long it took on the right (`TextKit.duration`: `12s`, `2m 01s`), with the step in flight in the
+foreground and the done ones muted. A plan longer than six steps folds to a six-row window around the step in flight with
+one "Show all N steps" button (44 px on a phone); the button reads the plan again when it opens. A step that never started
+shows no duration rather than `0ms`. Rows carry `data-status`, `data-current` and an accessible name
+("Step 2: Fix it, in progress"), and the list is an ordered list labelled "Plan steps".
+
+The card draws the plan **this call wrote**, decoded from the call's own result: the timeline passes a card the call it sits
+under (`timeline.card` items get `input`, `output` and `isError`, like a row's body), so a thread that rewrote its plan shows
+each write's plan where it happened instead of the latest one repeated under every row. A call with no result yet falls
+back to `todos.get` once at mount, and an expand reads it again; it never polls. Two instances are two threads, so one
+never shows the other's plan; a thread with no plan draws nothing, and a failed read keeps its seat as a quiet retry that
+says why. Proof: [`test/plan-card-rows.test.ts`](test/plan-card-rows.test.ts) pins the rendering model
+(the plan → rows, the fold, the empty plan) and
+[`apps/web/test/agent-plan-card.effect.test.ts`](../../apps/web/test/agent-plan-card.effect.test.ts) draws the island.
+
 ## Configuration (`plugins.builtin.agent-plan.config`)
 
 The DSH settings `dshfiles-agent-plan` that still have a target:
@@ -35,12 +58,12 @@ On by default since 2026-11-25, like the todo tool of Claude Code and Codex (`no
 1. **Progress logic ported verbatim** (`src/progress.ts` from `src/plan-progress.ts`): step N of M, timing from the first write showing a step in progress and the first showing it done, a step that jumped to done timed from the write before, and the plan **lineage** (a plan rewritten across turns keeps its timing; a restarted or unrelated plan starts fresh). The untrusted-argument parser is gone: the operation's Schema decodes the list at the boundary.
 2. **Writes are rows** (`agent_plan_writes`), not folded session events: notrecode has no `todo/write` event, and a read takes only the newest `historyLimit` writes.
 3. **Times come from the Effect `Clock`**, so tests drive them with `TestClock`; absent times are `null` (JSON) rather than `undefined`.
-4. **Not ported** (each needs a seam the web shell owns or a contract that does not exist yet): the per-call plan card in the transcript (needs `timeline.card:todos_write` to know which write a call made), the live activity strip, the failure card's Retry / Ask to fix (composer contract), and the compaction meter (`agent.context` already reports `window.compactAt`).
+4. **Not ported** (each needs a seam the web shell owns or a contract that does not exist yet): the live activity strip, the failure card's Retry / Ask to fix (composer contract), and the compaction meter (`agent.context` already reports `window.compactAt`). DSH located a call's write by its time; the card here reads the call's own result instead, which needs no anchor.
 
 ## Tests
 
-`pnpm exec vitest run --project unit plugins/agent-plan` (7): the three ported progress tests; write/get with thread from scope, timing from `TestClock`, threads kept apart, restart, `stepTiming: false`; boundary refusals (empty step, 51 steps) through `invokeEncoded`; tool-schema shape; the module loaded through the real docklayout registry and `ui.module`: contributed to `thread.composer.dock`, `init`'s Command reads `todos.get` and fills the State, opening reloads, a foreign message is refused, a lost connection becomes a `Failed` message with a recovery step. Mutation check: with the lineage dropped from `progress` (`timing ? [] : []`), the timing test fails.
+`pnpm exec vitest run --project unit plugins/agent-plan apps/web/test/agent-plan-card.effect.test.ts` (17): the three ported progress tests; write/get with thread from scope, timing from `TestClock`, threads kept apart, restart, `stepTiming: false`; boundary refusals (empty step, 51 steps) through `invokeEncoded`; tool-schema shape; the module loaded through the real docklayout registry and `ui.module`: contributed to `thread.composer.dock`, `init`'s Command reads `todos.get` and fills the State, opening reloads, a foreign message is refused, a lost connection becomes a `Failed` message with a recovery step. Mutation check: with the lineage dropped from `progress` (`timing ? [] : []`), the timing test fails.
 
 ## Provenance
 
-`src/progress.ts` ports `src/plan-progress.ts`; `src/ui/plan.ts` reimplements `src/plan-pin.tsx` and `src/plan-steps.tsx` (React) as an Effect UI island; `src/contracts.ts` carries the plan shapes. MIT, `@dshfiles/agent-plan` 0.1.0, astahmer/dshfiles. Upstream registers no tools, so its compat import (`dsh-agent-plan`) is an empty plugin and cannot clash.
+`src/progress.ts` ports `src/plan-progress.ts`; `src/ui/plan.ts` reimplements `src/plan-pin.tsx` and `src/plan-steps.tsx` (React) as an Effect UI island; `src/ui/plan-card.ts` reimplements `src/plan-card.tsx` and its `StepTrail` (`@dshfiles/plugin-ui` `components/motion/{step-trail,step-glyph}.tsx`) as the transcript card, flat rows instead of the nested `ToolCard`; `src/contracts.ts` carries the plan shapes. MIT, `@dshfiles/agent-plan` 0.1.0, astahmer/dshfiles. Upstream registers no tools, so its compat import (`dsh-agent-plan`) is an empty plugin and cannot clash.
