@@ -487,7 +487,7 @@ const rootCell = TracesDef.fragment((h, options: { readonly name: string; readon
     .class(styles.rootCell)
     .attr('data-tip', options.name)
     .children(
-      split.kind === '' ? null : h.span.class(styles.kind).attr('data-trace-kind', options.marker).children(split.kind),
+      split.kind !== '' && h.span.class(styles.kind).attr('data-trace-kind', options.marker).children(split.kind),
       h.span.class(classes(styles.name, truncate)).attr('data-trace-name', options.marker).children(split.name),
     )
 })
@@ -527,7 +527,7 @@ const tableHead = TracesDef.fragment((h, grouped: boolean) =>
       h.span.class(styles.wideOnly).children(grouped ? 'Runs' : 'Started'),
       h.span.children('Operation'),
       h.span.children(grouped ? 'Typical / slowest' : 'Duration'),
-      grouped ? null : h.span.class(classes(styles.wideOnly, styles.end)).children('Spans'),
+      !grouped && h.span.class(classes(styles.wideOnly, styles.end)).children('Spans'),
       h.span.class(styles.end).children('Failed'),
     ),
 )
@@ -714,15 +714,14 @@ const filterBar = TracesDef.fragment(
             onEmit: { Changed: ({ value }) => TracesMessage.ChoseOperation({ operation: value }) },
           }),
         ),
-        runs.length === 0
-          ? null
-          : h.div.class(styles.picker).children(
-              SelectField(h, {
-                key: 'traces-run',
-                props: { id: 'traces-run', label: 'Inspect a run', value: '', placeholder: 'Inspect a run…', options: runs, wide: true },
-                onEmit: { Changed: ({ value }) => TracesMessage.ChoseRun({ runId: value }) },
-              }),
-            ),
+        runs.length !== 0 &&
+          h.div.class(styles.picker).children(
+            SelectField(h, {
+              key: 'traces-run',
+              props: { id: 'traces-run', label: 'Inspect a run', value: '', placeholder: 'Inspect a run…', options: runs, wide: true },
+              onEmit: { Changed: ({ value }) => TracesMessage.ChoseRun({ runId: value }) },
+            }),
+          ),
         Button(h, { props: { type: 'button' }, onPress: TracesMessage.Refresh() })
           .attr('id', 'traces-refresh')
           .class(buttonClasses.secondarySm)
@@ -760,13 +759,12 @@ const traceDetail = TracesDef.fragment((h, options: { readonly trace: TraceDetai
             .filter(part => part !== '')
             .join(' · '),
         ),
-      trace.runId === null
-        ? null
-        : Button(h, { props: { type: 'button' }, onPress: TracesMessage.ChoseRun({ runId: trace.runId }) })
-            .attr('id', 'trace-inspect-run')
-            .attr('data-tip', trace.runId)
-            .class(buttonClasses.secondarySm)
-            .children('Inspect its run'),
+      trace.runId !== null &&
+        Button(h, { props: { type: 'button' }, onPress: TracesMessage.ChoseRun({ runId: trace.runId }) })
+          .attr('id', 'trace-inspect-run')
+          .attr('data-tip', trace.runId)
+          .class(buttonClasses.secondarySm)
+          .children('Inspect its run'),
       waterfall(h, { id: 'trace-spans', tree: trace.tree, total: trace.durationMs, folded: options.folded }),
     )
 })

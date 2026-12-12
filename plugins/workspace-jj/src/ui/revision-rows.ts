@@ -270,7 +270,7 @@ const bookmarkBadge = <M>(h: Html.H<M>, group: BookmarkGroup, draggable: boolean
     .attr('data-tip-side', 'bottom')
     .children(
       h.span.class(styles.label).children(group.name),
-      remotes.length === 0 ? null : h.span.attr('aria-label', `on ${remotes.join(', ')}`).class(styles.cloud),
+      remotes.length !== 0 && h.span.attr('aria-label', `on ${remotes.join(', ')}`).class(styles.cloud),
     )
   return draggable
     ? badge.class(styles.badge, styles.grab).draggable({ [dragTypes.bookmark]: group.name }, { effectAllowed: 'move' })

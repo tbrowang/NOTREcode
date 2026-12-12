@@ -949,7 +949,7 @@ export const QuestionsNoDeps = QuestionsDef.make({
                 .class(styles.markCell)
                 .attr('aria-hidden', 'true')
                 .children(h.span.class(styles.newDot).attr('data-question-new', fresh ? 'true' : 'false')),
-              fresh ? h.span.class(srOnly).children('New') : null,
+              fresh && h.span.class(srOnly).children('New'),
               h.span
                 .class(`${identity.className} ${styles.avatar}`)
                 .attr('aria-hidden', 'true')
@@ -962,7 +962,7 @@ export const QuestionsNoDeps = QuestionsDef.make({
                   .attr('data-open', expanded ? 'true' : 'false')
                   .children(row.text),
                 // Folded, an answered row still says what was decided; open, its quote below says it whole.
-                row.answer === null || expanded ? null : h.span.class(styles.preview).attr('data-question-preview', '').children(answerWordsOf(row.answer)),
+                !(row.answer === null || expanded) && h.span.class(styles.preview).attr('data-question-preview', '').children(answerWordsOf(row.answer)),
                 h.span
                   .class(styles.metaLine)
                   .attr('data-question-meta', '')
@@ -996,100 +996,97 @@ export const QuestionsNoDeps = QuestionsDef.make({
                     : h.p.class(styles.detail).children(row.detail)
                   : h.p.class(styles.quote).attr('data-question-quote', '').children(answerWordsOf(row.answer)),
                 // One line under an answer: who answered, when, and the work it points at ("You answered · now · commit 373bd54b").
-                row.answer === null && row.links.length === 0
-                  ? null
-                  : h.p
-                      .class(row.answer === null ? styles.links : styles.answeredBy)
-                      .attr('data-question-answered-by', row.answer === null ? undefined : '')
-                      .attr('aria-label', row.links.length === 0 ? undefined : 'Linked work')
-                      .children(
-                        ...Meta.join(
-                          [
-                            ...(row.answer === null ? [] : answeredByOf(model, row.answer).map(piece => h.span.children(piece))),
-                            ...row.links.map(link =>
-                              row.link !== null && revisionLink(row) && link.kind === row.link.kind && link.value === row.link.value
-                                ? h.button
-                                    .attr('type', 'button')
-                                    .attr('data-question-link', link.value)
-                                    .class(styles.link)
-                                    .on('click', () => QuestionsMessage.OpenedLink({ threadId: row.threadId ?? model.url.thread, revision: link.value }))
-                                    .children(`${link.kind} ${row.link.label ?? link.value}`)
-                                : h.span.class(styles.link).children(`${link.kind} ${link.value}${link.label === undefined ? '' : ` · ${link.label}`}`),
-                            ),
-                          ],
-                          sep,
-                        ),
-                      ),
-                answerable
-                  ? h.div
-                      .class(styles.answerArea)
-                      .attr('data-question-answer', row.id)
-                      .children(
-                        h.div
-                          .class(styles.choices)
-                          .attr('role', 'group')
-                          .attr('aria-label', 'Choices')
-                          .children(
-                            ...row.options.map(option =>
-                              h.button
-                                .key(option.label)
-                                .attr('type', 'button')
-                                .attr('aria-pressed', draft.selected.includes(option.label) ? 'true' : 'false')
-                                .attr('data-question-choice', option.label)
-                                .class(styles.choice)
-                                .on('click', () => QuestionsMessage.Choice({ id: row.id, label: option.label }))
-                                .children(
-                                  h.span
-                                    .class(draft.selected.includes(option.label) ? `${styles.choiceDot} ${styles.choiceDotOn}` : styles.choiceDot)
-                                    .attr('aria-hidden', 'true'),
-                                  h.span
-                                    .class(styles.choiceBody)
-                                    .children(
-                                      h.span.class(styles.choiceLabel).children(option.label),
-                                      ...(option.description === null ? [] : [h.span.class(styles.choiceText).children(option.description)]),
-                                    ),
-                                ),
-                            ),
+                !(row.answer === null && row.links.length === 0) &&
+                  h.p
+                    .class(row.answer === null ? styles.links : styles.answeredBy)
+                    .attr('data-question-answered-by', row.answer === null ? undefined : '')
+                    .attr('aria-label', row.links.length === 0 ? undefined : 'Linked work')
+                    .children(
+                      ...Meta.join(
+                        [
+                          ...(row.answer === null ? [] : answeredByOf(model, row.answer).map(piece => h.span.children(piece))),
+                          ...row.links.map(link =>
+                            row.link !== null && revisionLink(row) && link.kind === row.link.kind && link.value === row.link.value
+                              ? h.button
+                                  .attr('type', 'button')
+                                  .attr('data-question-link', link.value)
+                                  .class(styles.link)
+                                  .on('click', () => QuestionsMessage.OpenedLink({ threadId: row.threadId ?? model.url.thread, revision: link.value }))
+                                  .children(`${link.kind} ${row.link.label ?? link.value}`)
+                              : h.span.class(styles.link).children(`${link.kind} ${link.value}${link.label === undefined ? '' : ` · ${link.label}`}`),
                           ),
-                        proposal === null
-                          ? null
-                          : h.div.class(styles.proposal).children(
-                              h.p.class(styles.proposalText).children(proposal),
-                              h.button
-                                .attr('type', 'button')
-                                .class(styles.primary)
-                                .attr('data-question-use-reply', row.proposal?.messageId ?? '')
-                                .on('click', () => QuestionsMessage.UseReply({ id: row.id, messageId: row.proposal?.messageId ?? '' }))
-                                .children('Use this reply'),
-                            ),
-                        ...(row.allowCustom
-                          ? [
-                              h.textarea
-                                .attr('aria-label', 'Your answer')
-                                .attr('rows', '2')
-                                .attr('placeholder', row.options.length === 0 ? 'Your answer' : 'Or type your own answer')
-                                .class(styles.input)
-                                .value(draft.custom)
-                                .on('input', ({ value }) => QuestionsMessage.Typed({ id: row.id, text: value })),
-                            ]
-                          : []),
-                        h.div.class(styles.actions).children(
+                        ],
+                        sep,
+                      ),
+                    ),
+                answerable &&
+                  h.div
+                    .class(styles.answerArea)
+                    .attr('data-question-answer', row.id)
+                    .children(
+                      h.div
+                        .class(styles.choices)
+                        .attr('role', 'group')
+                        .attr('aria-label', 'Choices')
+                        .children(
+                          ...row.options.map(option =>
+                            h.button
+                              .key(option.label)
+                              .attr('type', 'button')
+                              .attr('aria-pressed', draft.selected.includes(option.label) ? 'true' : 'false')
+                              .attr('data-question-choice', option.label)
+                              .class(styles.choice)
+                              .on('click', () => QuestionsMessage.Choice({ id: row.id, label: option.label }))
+                              .children(
+                                h.span
+                                  .class(draft.selected.includes(option.label) ? `${styles.choiceDot} ${styles.choiceDotOn}` : styles.choiceDot)
+                                  .attr('aria-hidden', 'true'),
+                                h.span
+                                  .class(styles.choiceBody)
+                                  .children(
+                                    h.span.class(styles.choiceLabel).children(option.label),
+                                    ...(option.description === null ? [] : [h.span.class(styles.choiceText).children(option.description)]),
+                                  ),
+                              ),
+                          ),
+                        ),
+                      proposal !== null &&
+                        h.div.class(styles.proposal).children(
+                          h.p.class(styles.proposalText).children(proposal),
                           h.button
                             .attr('type', 'button')
                             .class(styles.primary)
-                            .attr('disabled', canSubmit ? undefined : '')
-                            .attr('data-question-submit', row.id)
-                            .on('click', () => QuestionsMessage.Answer({ id: row.id }))
-                            .children('Answer'),
-                          h.button
-                            .attr('type', 'button')
-                            .attr('data-question-skip', row.id)
-                            .class(styles.action)
-                            .on('click', () => QuestionsMessage.Skip({ id: row.id }))
-                            .children('Skip'),
+                            .attr('data-question-use-reply', row.proposal?.messageId ?? '')
+                            .on('click', () => QuestionsMessage.UseReply({ id: row.id, messageId: row.proposal?.messageId ?? '' }))
+                            .children('Use this reply'),
                         ),
-                      )
-                  : null,
+                      ...(row.allowCustom
+                        ? [
+                            h.textarea
+                              .attr('aria-label', 'Your answer')
+                              .attr('rows', '2')
+                              .attr('placeholder', row.options.length === 0 ? 'Your answer' : 'Or type your own answer')
+                              .class(styles.input)
+                              .value(draft.custom)
+                              .on('input', ({ value }) => QuestionsMessage.Typed({ id: row.id, text: value })),
+                          ]
+                        : []),
+                      h.div.class(styles.actions).children(
+                        h.button
+                          .attr('type', 'button')
+                          .class(styles.primary)
+                          .attr('disabled', canSubmit ? undefined : '')
+                          .attr('data-question-submit', row.id)
+                          .on('click', () => QuestionsMessage.Answer({ id: row.id }))
+                          .children('Answer'),
+                        h.button
+                          .attr('type', 'button')
+                          .attr('data-question-skip', row.id)
+                          .class(styles.action)
+                          .on('click', () => QuestionsMessage.Skip({ id: row.id }))
+                          .children('Skip'),
+                      ),
+                    ),
               )
             : [],
         )
@@ -1108,14 +1105,13 @@ export const QuestionsNoDeps = QuestionsDef.make({
           .attr('data-questions-empty', '')
           .children(
             filtered ? 'No question matches these filters.' : active.empty,
-            filtered
-              ? h.button
-                  .attr('type', 'button')
-                  .class(styles.action)
-                  .attr('data-questions-clear', '')
-                  .on('click', () => QuestionsMessage.Cleared())
-                  .children('Clear filters')
-              : null,
+            filtered &&
+              h.button
+                .attr('type', 'button')
+                .class(styles.action)
+                .attr('data-questions-clear', '')
+                .on('click', () => QuestionsMessage.Cleared())
+                .children('Clear filters'),
           )
       return h.div
         .class(styles.frame)
@@ -1192,22 +1188,21 @@ export const QuestionsNoDeps = QuestionsDef.make({
         h.div.class(styles.column).children(
           h.div.class(styles.header).children(
             h.h2.class(styles.title).children('Questions'),
-            scopeTitle === ''
-              ? null
-              : h.span
-                  .class(styles.scope)
-                  .attr('data-questions-scope', model.url.thread)
-                  .children(
-                    h.span.class(styles.scopeName).children(scopeTitle),
-                    h.button
-                      .attr('type', 'button')
-                      .class(styles.scopeClear)
-                      .attr('data-questions-unscope', '')
-                      .attr('aria-label', `Show every thread's questions, not only ${scopeTitle}`)
-                      .attr('data-tip', 'Every thread')
-                      .on('click', () => QuestionsMessage.Unscoped())
-                      .children(h.span.class(`${styles.scopeClearIcon} ${iconMasks.close}`).attr('aria-hidden', 'true')),
-                  ),
+            scopeTitle !== '' &&
+              h.span
+                .class(styles.scope)
+                .attr('data-questions-scope', model.url.thread)
+                .children(
+                  h.span.class(styles.scopeName).children(scopeTitle),
+                  h.button
+                    .attr('type', 'button')
+                    .class(styles.scopeClear)
+                    .attr('data-questions-unscope', '')
+                    .attr('aria-label', `Show every thread's questions, not only ${scopeTitle}`)
+                    .attr('data-tip', 'Every thread')
+                    .on('click', () => QuestionsMessage.Unscoped())
+                    .children(h.span.class(`${styles.scopeClearIcon} ${iconMasks.close}`).attr('aria-hidden', 'true')),
+                ),
             h.label.class(styles.searchBox).children(
               h.input
                 .attr('type', 'search')

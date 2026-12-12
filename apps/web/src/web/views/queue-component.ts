@@ -430,9 +430,8 @@ export const Queue = QueueDef.make({
             .class(classes(styles.text, stackText))
             .attrs(stackReadable(queued.text))
             .children(...wordsOf(queued)),
-          carries === ''
-            ? null
-            : imagesOf(queued, null).length === 0
+          carries !== '' &&
+            (imagesOf(queued, null).length === 0
               ? h.span.class(styles.carries).attr('data-queue-carries', '').attr('aria-hidden', 'true').children(carries)
               : h.button
                   .attr('type', 'button')
@@ -440,33 +439,30 @@ export const Queue = QueueDef.make({
                   .attr('data-queue-carries', '')
                   .attr('aria-label', `Open the pictures of: ${queued.text}`)
                   .on('click', QueueMessage.OpenedImages({ id: queued.id, imageRef: null }))
-                  .children(carries),
-          queued.state === 'queued'
-            ? null
-            : h.span
-                .class(styles.state)
-                .attr('data-state', queued.state)
-                .attr('data-tip', queued.error ?? undefined)
-                .children(stateWords[queued.state]),
+                  .children(carries)),
+          queued.state !== 'queued' &&
+            h.span
+              .class(styles.state)
+              .attr('data-state', queued.state)
+              .attr('data-tip', queued.error ?? undefined)
+              .children(stateWords[queued.state]),
           h.span.class(classes(styles.actions, phoneTargets)).children(
-            queued.state === 'failed'
-              ? iconButton(h, {
-                  part: 'retry',
-                  label: `Retry: ${queued.text}`,
-                  tip: 'Retry',
-                  icon: iconMasks.refresh,
-                  message: QueueMessage.Pressed({ id: queued.id, change: { _tag: 'Retry' } }),
-                })
-              : null,
-            queued.state === 'uncertain'
-              ? iconButton(h, {
-                  part: 'send-again',
-                  label: `Send again: ${queued.text}`,
-                  tip: 'Send again (asks first: it may already be in the thread)',
-                  icon: iconMasks.refresh,
-                  message: QueueMessage.Pressed({ id: queued.id, change: { _tag: 'SendAgain' } }),
-                })
-              : null,
+            queued.state === 'failed' &&
+              iconButton(h, {
+                part: 'retry',
+                label: `Retry: ${queued.text}`,
+                tip: 'Retry',
+                icon: iconMasks.refresh,
+                message: QueueMessage.Pressed({ id: queued.id, change: { _tag: 'Retry' } }),
+              }),
+            queued.state === 'uncertain' &&
+              iconButton(h, {
+                part: 'send-again',
+                label: `Send again: ${queued.text}`,
+                tip: 'Send again (asks first: it may already be in the thread)',
+                icon: iconMasks.refresh,
+                message: QueueMessage.Pressed({ id: queued.id, change: { _tag: 'SendAgain' } }),
+              }),
             iconButton(h, {
               part: 'up',
               label: `Move up: ${queued.text}`,
@@ -538,14 +534,13 @@ export const Queue = QueueDef.make({
             h.span.class(srOnly).children(model.folded ? 'Show the queue' : 'Fold the queue'),
           ),
         paused,
-        model.folded
-          ? null
-          : h.ul
-              .class(styles.list)
-              .attr('data-part', 'queue-list')
-              .onMount(DragQueued({}).pipe(Mount.map(drag => QueueMessage.Dragged({ drag }))))
-              .children(...rows),
-        model.error === '' ? null : h.p.class(inlineError).attr('role', 'alert').children(model.error),
+        !model.folded &&
+          h.ul
+            .class(styles.list)
+            .attr('data-part', 'queue-list')
+            .onMount(DragQueued({}).pipe(Mount.map(drag => QueueMessage.Dragged({ drag }))))
+            .children(...rows),
+        model.error !== '' && h.p.class(inlineError).attr('role', 'alert').children(model.error),
       )
   },
 })

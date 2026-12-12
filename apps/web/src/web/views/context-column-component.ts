@@ -723,7 +723,7 @@ const rowView = (h: H, row: Cards[number]['rows'][number], now: number) => {
     h.span
       .class(classes(styles.markCell, styles.decisionMarkCell))
       .attr('aria-hidden', 'true')
-      .children(askerBrand === null ? null : BrandMarks.mark(h, { brand: askerBrand, size: 'sm' }).attr('data-part', 'context-row-asker')),
+      .children(askerBrand !== null && BrandMarks.mark(h, { brand: askerBrand, size: 'sm' }).attr('data-part', 'context-row-asker')),
     h.span.class(srOnly).children(row.state ?? ''),
     h.span.class(styles.rowText).children(
       h.span.class(classes(styles.decisionAsked, styles.rowClamp)).attr('data-tip', row.label).attr('data-tip-when', 'cut').children(row.label),
@@ -763,15 +763,13 @@ const rowView = (h: H, row: Cards[number]['rows'][number], now: number) => {
             .attr('data-tip', row.label)
             .attr('data-tip-when', 'cut')
             .children(row.label),
-          row.detail === null
-            ? null
-            : h.span.class(classes(styles.rowDetail, truncate)).attr('data-tip', row.detail).attr('data-tip-when', 'cut').children(row.detail),
-          !withMeta || linked || value === ''
-            ? null
-            : h.span
-                .class(styles.rowMeta)
-                .attr('data-part', 'context-row-meta')
-                .children(...valuePieces()),
+          row.detail !== null &&
+            h.span.class(classes(styles.rowDetail, truncate)).attr('data-tip', row.detail).attr('data-tip-when', 'cut').children(row.detail),
+          !(!withMeta || linked || value === '') &&
+            h.span
+              .class(styles.rowMeta)
+              .attr('data-part', 'context-row-meta')
+              .children(...valuePieces()),
         ),
         // A row with work under it says its value on that line ("5m · commit 373bd54b"), so it reads as one more meta line.
         metaUnder
@@ -783,12 +781,11 @@ const rowView = (h: H, row: Cards[number]['rows'][number], now: number) => {
       ]
   const open = row.open
   return h.li.attr('data-state', tone).children(
-    row.divider === null
-      ? null
-      : h.div
-          .class(styles.divider)
-          .attr('data-part', 'context-row-divider')
-          .children(h.span.class(styles.dividerLabel).children(row.divider), h.span.class(styles.dividerLine).attr('aria-hidden', 'true')),
+    row.divider !== null &&
+      h.div
+        .class(styles.divider)
+        .attr('data-part', 'context-row-divider')
+        .children(h.span.class(styles.dividerLabel).children(row.divider), h.span.class(styles.dividerLine).attr('aria-hidden', 'true')),
     open === null
       ? h.div.class(classes(styles.row, decision && styles.decisionRow)).children(...children)
       : h.button
@@ -798,34 +795,33 @@ const rowView = (h: H, row: Cards[number]['rows'][number], now: number) => {
           .on('click', ContextColumnMessage.PressedRow({ command: open.command, input: open.input }))
           .children(...children),
     // The work a row names, under its words and outside its press: a commit id reads as a link and is one.
-    row.links.length === 0
-      ? null
-      : h.ul
-          .class(styles.rowLinks)
-          .attr('data-avatar', row.avatar === null ? undefined : '')
-          .children(
-            ...Meta.join(
-              [
-                value === ''
-                  ? null
-                  : h.li
-                      .class(styles.rowValueInline)
-                      .attr('data-part', 'context-row-value')
-                      .children(...valuePieces()),
-                ...row.links.map((link, index) =>
-                  h.li.key(`${link.command}:${link.label}:${String(index)}`).children(
-                    h.button
-                      .attr('type', 'button')
-                      .class(styles.rowLink)
-                      .attr('data-part', 'context-row-link')
-                      .on('click', ContextColumnMessage.PressedRow({ command: link.command, input: link.input }))
-                      .children(link.label),
-                  ),
+    row.links.length !== 0 &&
+      h.ul
+        .class(styles.rowLinks)
+        .attr('data-avatar', row.avatar === null ? undefined : '')
+        .children(
+          ...Meta.join(
+            [
+              value === ''
+                ? null
+                : h.li
+                    .class(styles.rowValueInline)
+                    .attr('data-part', 'context-row-value')
+                    .children(...valuePieces()),
+              ...row.links.map((link, index) =>
+                h.li.key(`${link.command}:${link.label}:${String(index)}`).children(
+                  h.button
+                    .attr('type', 'button')
+                    .class(styles.rowLink)
+                    .attr('data-part', 'context-row-link')
+                    .on('click', ContextColumnMessage.PressedRow({ command: link.command, input: link.input }))
+                    .children(link.label),
                 ),
-              ],
-              () => h.li.class(Meta.sep).attr('aria-hidden', 'true').children('·'),
-            ),
+              ),
+            ],
+            () => h.li.class(Meta.sep).attr('aria-hidden', 'true').children('·'),
           ),
+        ),
   )
 }
 
@@ -866,9 +862,9 @@ const cardView = (
                 // The count that needs the person is the card's one accent; its other line takes the quiet spot. A card
                 // that declares its work done (`settled`) leads it with the answered check, as the strip does.
                 .children(
-                  card.needs === null && card.settled !== undefined
-                    ? h.span.class(classes(marks.done, styles.settled)).attr('data-part', 'context-card-settled').attr('aria-hidden', 'true')
-                    : null,
+                  card.needs === null &&
+                    card.settled !== undefined &&
+                    h.span.class(classes(marks.done, styles.settled)).attr('data-part', 'context-card-settled').attr('aria-hidden', 'true'),
                   summary,
                 ),
           card.delta === null
@@ -915,8 +911,8 @@ const cardView = (
         .attr('data-part', 'context-card-head')
         .on('click', ContextColumnMessage.PressedFold({ card: card.id, folded: !options.folded }))
         .children(h.span.class(classes(styles.chevron, iconMasks.chevronDown)).attr('aria-hidden', 'true'), ...headWords),
-      options.folded ? null : anchor,
-      options.folded ? null : bodyView(h, card, options),
+      !options.folded && anchor,
+      !options.folded && bodyView(h, card, options),
     )
 }
 
@@ -978,7 +974,7 @@ const actionView = (
     .attr('data-primary', action.primary ? '' : undefined)
     .attr('data-quiet', action.quiet ? '' : undefined)
     .on('click', ContextColumnMessage.PressedRow({ command: action.command, input: action.input }))
-    .children(icon === undefined ? null : h.span.class(classes(styles.icon, icon)).attr('aria-hidden', 'true'), action.title)
+    .children(icon !== undefined && h.span.class(classes(styles.icon, icon)).attr('aria-hidden', 'true'), action.title)
   if (!opensPanel(action.command) || !action.places) return button
   const kind = typeof action.input['kind'] === 'string' ? action.input['kind'] : ''
   const open = placing === key
@@ -1073,16 +1069,15 @@ const bodyView = (
     .attr('data-part', 'context-card-body')
     .children(
       ...card.facts.map(fact => factView(h, fact, options.copied)),
-      card.facts.length > 0 && shown.length > 0 ? h.div.class(styles.rule).attr('aria-hidden', 'true') : null,
-      shown.length === 0 ? null : h.ul.class(styles.rows).children(...shown.map(row => rowView(h, row, options.now))),
-      card.rows.length > rowsShown ? h.span.class(styles.more).children(`${card.rows.length - rowsShown} more`) : null,
+      card.facts.length > 0 && shown.length > 0 && h.div.class(styles.rule).attr('aria-hidden', 'true'),
+      shown.length !== 0 && h.ul.class(styles.rows).children(...shown.map(row => rowView(h, row, options.now))),
+      card.rows.length > rowsShown && h.span.class(styles.more).children(`${card.rows.length - rowsShown} more`),
       // A card whose actions the phone sheet pins in its footer does not draw them a second time.
-      card.actions.length === 0 || options.pinned === card.id
-        ? null
-        : h.div
-            .class(styles.actions)
-            .attr('data-quiet', card.actions.every(action => action.quiet) ? '' : undefined)
-            .children(...card.actions.map(action => actionView(h, card, action, { scope: options.id, placing: options.placing, phone: options.phone }))),
+      !(card.actions.length === 0 || options.pinned === card.id) &&
+        h.div
+          .class(styles.actions)
+          .attr('data-quiet', card.actions.every(action => action.quiet) ? '' : undefined)
+          .children(...card.actions.map(action => actionView(h, card, action, { scope: options.id, placing: options.placing, phone: options.phone }))),
     )
 }
 
@@ -1204,7 +1199,7 @@ const columnView = (h: H, model: ContextColumnModel, props: Props) => {
           .attr('data-tip-side', 'left')
           .on('click', ContextColumnMessage.PressedToggle({ open: true }))
           .children(h.span.class(classes(styles.icon, iconMasks.sidebar)).attr('aria-hidden', 'true')),
-        needing === 0 ? null : h.span.class(styles.badge).attr('data-part', 'context-badge').children(String(needing)),
+        needing !== 0 && h.span.class(styles.badge).attr('data-part', 'context-badge').children(String(needing)),
       )
   return h.aside
     .attr('data-part', 'context-column')
@@ -1265,75 +1260,72 @@ const stripView = (h: H, model: ContextColumnModel, props: Props) => {
           .class(styles.stripLine)
           .children(
             h.span.class(classes(styles.stripText, truncate)).attr('data-part', 'context-strip-text').children(strip.text),
-            strip.anchor === null
-              ? null
-              : h.span.class(classes(styles.stripAnchor, truncate)).attr('data-part', 'context-strip-anchor').children(`\u00a0${strip.anchor}`),
-            strip.rest === '' ? null : h.span.class(classes(styles.stripRest, truncate)).children(`\u00a0· ${strip.rest}`),
+            strip.anchor !== null &&
+              h.span.class(classes(styles.stripAnchor, truncate)).attr('data-part', 'context-strip-anchor').children(`\u00a0${strip.anchor}`),
+            strip.rest !== '' && h.span.class(classes(styles.stripRest, truncate)).children(`\u00a0· ${strip.rest}`),
           ),
         h.span.class(classes(styles.icon, iconMasks.chevronDown)).style({ transform: 'rotate(180deg)' }).attr('aria-hidden', 'true'),
       ),
-    model.sheet
-      ? h.div.children(
-          h.div
-            .class(styles.scrim)
-            .attr('aria-hidden', 'true')
-            .on('click', ContextColumnMessage.OpenedSheet({ open: false })),
-          h.div
-            .class(classes(styles.sheet, model.sheetTall && styles.sheetTall))
-            .attr('role', 'dialog')
-            .attr('aria-modal', 'true')
-            .attr('aria-label', 'Thread context')
-            .attr('data-part', 'context-sheet')
-            .attr('data-context-sheet', props.panel)
-            .attr('data-tall', model.sheetTall ? 'true' : undefined)
-            .on('keydown', ({ key }: { readonly key: string }) => (key === 'Escape' ? ContextColumnMessage.PressedKey({ key }) : undefined))
-            .children(
+    model.sheet &&
+      h.div.children(
+        h.div
+          .class(styles.scrim)
+          .attr('aria-hidden', 'true')
+          .on('click', ContextColumnMessage.OpenedSheet({ open: false })),
+        h.div
+          .class(classes(styles.sheet, model.sheetTall && styles.sheetTall))
+          .attr('role', 'dialog')
+          .attr('aria-modal', 'true')
+          .attr('aria-label', 'Thread context')
+          .attr('data-part', 'context-sheet')
+          .attr('data-context-sheet', props.panel)
+          .attr('data-tall', model.sheetTall ? 'true' : undefined)
+          .on('keydown', ({ key }: { readonly key: string }) => (key === 'Escape' ? ContextColumnMessage.PressedKey({ key }) : undefined))
+          .children(
+            h.button
+              .attr('type', 'button')
+              .class(styles.grabber)
+              .attr('data-part', 'context-sheet-grabber')
+              .attr('aria-label', model.sheetTall ? 'Collapse the context sheet' : 'Expand the context sheet')
+              .on('click', ContextColumnMessage.ToggledSheet())
+              .children(h.span.class(styles.grabberBar).attr('aria-hidden', 'true')),
+            h.div.class(classes(styles.sheetHead, cards.length === 1 && styles.sheetHeadFloat)).children(
+              // One card: the sheet is that card and its own header names it, so the sheet adds no second title.
+              cards.length !== 1 && h.span.class(styles.headTitle).attr('data-part', 'context-sheet-title').children('Context'),
               h.button
                 .attr('type', 'button')
-                .class(styles.grabber)
-                .attr('data-part', 'context-sheet-grabber')
-                .attr('aria-label', model.sheetTall ? 'Collapse the context sheet' : 'Expand the context sheet')
-                .on('click', ContextColumnMessage.ToggledSheet())
-                .children(h.span.class(styles.grabberBar).attr('aria-hidden', 'true')),
-              h.div.class(classes(styles.sheetHead, cards.length === 1 && styles.sheetHeadFloat)).children(
-                // One card: the sheet is that card and its own header names it, so the sheet adds no second title.
-                cards.length === 1 ? null : h.span.class(styles.headTitle).attr('data-part', 'context-sheet-title').children('Context'),
-                h.button
-                  .attr('type', 'button')
-                  .class(classes(styles.iconButton, phoneTargets))
-                  .attr('data-part', 'context-sheet-close')
-                  .attr('aria-label', 'Close')
-                  .ref(SheetCloseButton)
-                  .on('click', ContextColumnMessage.OpenedSheet({ open: false }))
-                  .children(h.span.class(classes(styles.icon, iconMasks.close)).attr('aria-hidden', 'true')),
-              ),
-              h.div
-                .class(styles.sheetColumn)
-                .attr('data-part', 'context-sheet-cards')
-                .children(
-                  ...cardsView(h, model, {
-                    id: `context-sheet-${props.panel}`,
-                    folded: foldedOf(model, props),
-                    phone: props.phone,
-                    answering: props.answering,
-                    pinned: pinned?.id ?? '',
-                    single: cards.length === 1,
-                  }),
-                ),
-              // The first card's actions (what the strip named) sit in the sheet's footer: never cut by the first stop.
-              pinned === undefined || pinned.actions.length === 0
-                ? null
-                : h.div
-                    .class(styles.sheetFooter)
-                    .attr('data-part', 'context-sheet-footer')
-                    .children(
-                      ...pinned.actions.map(action =>
-                        actionView(h, pinned, action, { scope: `context-sheet-${props.panel}-footer`, placing: model.placing, phone: true }),
-                      ),
-                    ),
+                .class(classes(styles.iconButton, phoneTargets))
+                .attr('data-part', 'context-sheet-close')
+                .attr('aria-label', 'Close')
+                .ref(SheetCloseButton)
+                .on('click', ContextColumnMessage.OpenedSheet({ open: false }))
+                .children(h.span.class(classes(styles.icon, iconMasks.close)).attr('aria-hidden', 'true')),
             ),
-        )
-      : null,
+            h.div
+              .class(styles.sheetColumn)
+              .attr('data-part', 'context-sheet-cards')
+              .children(
+                ...cardsView(h, model, {
+                  id: `context-sheet-${props.panel}`,
+                  folded: foldedOf(model, props),
+                  phone: props.phone,
+                  answering: props.answering,
+                  pinned: pinned?.id ?? '',
+                  single: cards.length === 1,
+                }),
+              ),
+            // The first card's actions (what the strip named) sit in the sheet's footer: never cut by the first stop.
+            !(pinned === undefined || pinned.actions.length === 0) &&
+              h.div
+                .class(styles.sheetFooter)
+                .attr('data-part', 'context-sheet-footer')
+                .children(
+                  ...pinned.actions.map(action =>
+                    actionView(h, pinned, action, { scope: `context-sheet-${props.panel}-footer`, placing: model.placing, phone: true }),
+                  ),
+                ),
+          ),
+      ),
   )
 }
 

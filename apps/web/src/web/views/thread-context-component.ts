@@ -584,7 +584,7 @@ const ThreadContextNoDeps = ThreadContextDef.make({
           .attr('data-tip', 'Approve the plan and build it')
           .class(classes(buttonClasses.ghostSm, styles.approve, phoneTargets))
           .children(h.span.class(iconMasks.check).attr('aria-hidden', 'true'), 'Approve'),
-        model.error === '' || model.open ? false : h.span.attr('id', id('mode-error')).class(inlineError).attr('role', 'alert').children(model.error),
+        !(model.error === '' || model.open) && h.span.attr('id', id('mode-error')).class(inlineError).attr('role', 'alert').children(model.error),
       )
   },
 })

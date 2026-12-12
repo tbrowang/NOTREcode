@@ -377,42 +377,41 @@ const pickerView = SubscriptionsDef.fragment((h, model: SubscriptionsModel) => {
           ),
         h.span.attr('aria-hidden', 'true').class(styles.caret).children('▾'),
       ),
-    model.picking
-      ? h.div
-          .attr('data-subscriptions-picker', '')
-          .class(styles.picker)
-          .children(
-            h.input
-              .attr('type', 'search')
-              .attr('data-subscriptions-search', '')
-              .attr('aria-label', 'Find a thread')
-              .attr('placeholder', 'Find a thread')
-              .attr('autofocus', '')
-              .class(panelClasses.input)
-              .value(model.search)
-              .on('input', ({ value }) => SubscriptionsMessage.TypedSearch({ value }))
-              .on('keydown', ({ key }) => (key === 'Escape' ? SubscriptionsMessage.ToggledPicker() : undefined)),
-            matches.length === 0
-              ? h.p.class(panelClasses.note).children(`No thread matches “${model.search.trim()}”.`)
-              : h.ul
-                  .attr('role', 'listbox')
-                  .class(styles.choices)
-                  .children(
-                    ...matches.map(thread =>
-                      h.li.key(thread.id).children(
-                        h.button
-                          .attr('type', 'button')
-                          .attr('role', 'option')
-                          .attr('data-subscriptions-choice', thread.id)
-                          .attr('aria-current', String(thread.id === model.thread))
-                          .class(styles.choice)
-                          .on('click', () => SubscriptionsMessage.PickedThread({ id: thread.id }))
-                          .children(thread.title === '' ? thread.id : thread.title),
-                      ),
+    model.picking &&
+      h.div
+        .attr('data-subscriptions-picker', '')
+        .class(styles.picker)
+        .children(
+          h.input
+            .attr('type', 'search')
+            .attr('data-subscriptions-search', '')
+            .attr('aria-label', 'Find a thread')
+            .attr('placeholder', 'Find a thread')
+            .attr('autofocus', '')
+            .class(panelClasses.input)
+            .value(model.search)
+            .on('input', ({ value }) => SubscriptionsMessage.TypedSearch({ value }))
+            .on('keydown', ({ key }) => (key === 'Escape' ? SubscriptionsMessage.ToggledPicker() : undefined)),
+          matches.length === 0
+            ? h.p.class(panelClasses.note).children(`No thread matches “${model.search.trim()}”.`)
+            : h.ul
+                .attr('role', 'listbox')
+                .class(styles.choices)
+                .children(
+                  ...matches.map(thread =>
+                    h.li.key(thread.id).children(
+                      h.button
+                        .attr('type', 'button')
+                        .attr('role', 'option')
+                        .attr('data-subscriptions-choice', thread.id)
+                        .attr('aria-current', String(thread.id === model.thread))
+                        .class(styles.choice)
+                        .on('click', () => SubscriptionsMessage.PickedThread({ id: thread.id }))
+                        .children(thread.title === '' ? thread.id : thread.title),
                     ),
                   ),
-          )
-      : null,
+                ),
+        ),
   )
 })
 
@@ -543,7 +542,7 @@ export const SubscriptionsNoDeps = SubscriptionsDef.make({
         PanelParts.header(h, { title: 'Subscriptions', count: model.read ? model.watching.length + model.watchers.length : undefined }),
         model.error === '' ? h.p.attr('id', 'subscriptions-error') : PanelParts.error(h, { message: model.error, id: 'subscriptions-error' }),
         pickerView(h, model),
-        model.error === '' && model.thread !== null && model.read ? hearForm(h, model) : null,
+        model.error === '' && model.thread !== null && model.read && hearForm(h, model),
         // A read that failed knows nothing about the pair: the alert says why, and no empty state claims there is none.
         model.error !== '' || model.thread === null || !model.read
           ? []

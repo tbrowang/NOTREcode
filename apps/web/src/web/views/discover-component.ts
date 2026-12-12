@@ -896,13 +896,12 @@ const thumbView = (h: Html.H<DiscoverMessage>, entry: MarketEntry, model: Discov
     .attr('data-thumb', file ?? '')
     .attr('aria-hidden', 'true')
     .children(
-      src === null
-        ? null
-        : h.img
-            .class(`${styles.thumbImage} ${model.size === 'large' ? styles.thumbZoomLarge : styles.thumbZoom}`)
-            .attr('src', src)
-            .attr('alt', '')
-            .attr('loading', 'lazy'),
+      src !== null &&
+        h.img
+          .class(`${styles.thumbImage} ${model.size === 'large' ? styles.thumbZoomLarge : styles.thumbZoom}`)
+          .attr('src', src)
+          .attr('alt', '')
+          .attr('loading', 'lazy'),
     )
 }
 
@@ -1194,21 +1193,19 @@ const filterColumn = (h: Html.H<DiscoverMessage>, model: DiscoverModel, place: {
     .attr('aria-label', 'Filters')
     .class(place.className)
     .children(
-      place.head
-        ? h.div
-            .class(styles.filterHead)
-            .children(
-              h.span.class(styles.filterTitle).children('Filters'),
-              anyFilter(model)
-                ? h.button
-                    .attr('type', 'button')
-                    .attr('data-filters-clear', '')
-                    .class(buttonClasses.ghostSm)
-                    .on('click', DiscoverMessage.FiltersCleared())
-                    .children('Clear')
-                : null,
-            )
-        : null,
+      place.head &&
+        h.div
+          .class(styles.filterHead)
+          .children(
+            h.span.class(styles.filterTitle).children('Filters'),
+            anyFilter(model) &&
+              h.button
+                .attr('type', 'button')
+                .attr('data-filters-clear', '')
+                .class(buttonClasses.ghostSm)
+                .on('click', DiscoverMessage.FiltersCleared())
+                .children('Clear'),
+          ),
       ...filterFacets.map(facet =>
         h.div
           .key(facet)
@@ -1337,23 +1334,22 @@ const displayMenu = (h: Html.H<DiscoverMessage>, model: DiscoverModel) =>
         }),
       ),
       // Notion's gallery Card size, under the layout it sizes; a list has one size.
-      model.layout === 'grid'
-        ? displayRow(
-            h,
-            'Card size',
-            PanelParts.segmented(h, {
-              label: 'Card size',
-              value: model.size,
-              marker: 'data-discover-size',
-              options: [
-                { value: 'small', label: 'Small' },
-                { value: 'medium', label: 'Medium' },
-                { value: 'large', label: 'Large' },
-              ],
-              onPick: size => DiscoverMessage.SizePicked({ size }),
-            }),
-          )
-        : null,
+      model.layout === 'grid' &&
+        displayRow(
+          h,
+          'Card size',
+          PanelParts.segmented(h, {
+            label: 'Card size',
+            value: model.size,
+            marker: 'data-discover-size',
+            options: [
+              { value: 'small', label: 'Small' },
+              { value: 'medium', label: 'Medium' },
+              { value: 'large', label: 'Large' },
+            ],
+            onPick: size => DiscoverMessage.SizePicked({ size }),
+          }),
+        ),
       displayRow(
         h,
         'Grouping',
@@ -1398,7 +1394,7 @@ const listView = (h: Html.H<DiscoverMessage>, model: DiscoverModel) => {
         .children(
           h.span.class(iconMasks.filter).attr('aria-hidden', 'true'),
           h.span.children('Filters'),
-          anyFilter(model) ? h.span.class(styles.displayDot).attr('data-filters-active', '') : null,
+          anyFilter(model) && h.span.class(styles.displayDot).attr('data-filters-active', ''),
         ),
       // Escape closes the menu from its button or from inside it (K5: focus stays where it was).
       h.div
@@ -1414,7 +1410,7 @@ const listView = (h: Html.H<DiscoverMessage>, model: DiscoverModel) => {
             .class(`${buttonClasses.secondarySm} ${styles.displayButton}`)
             .on('click', DiscoverMessage.DisplayToggled())
             .children(h.span.class(iconMasks.filter).attr('aria-hidden', 'true'), h.span.class(styles.wideOnly).children('Display')),
-          model.display ? displayMenu(h, model) : null,
+          model.display && displayMenu(h, model),
         ),
     ),
     indexNote(h, model.index),
@@ -1514,15 +1510,14 @@ const stepsView = (h: Html.H<DiscoverMessage>, steps: ReadonlyArray<OnboardingSt
     .children(
       h.h3.class(panelClasses.sectionTitle).children('Setup'),
       render(h, CatalogView.guidedSteps(DiscoverSteps.guided(steps))),
-      key === null
-        ? null
-        : h.button
-            .attr('type', 'button')
-            .attr('id', 'discover-set-up')
-            .attr('data-setting', key)
-            .class(`${buttonClasses.primarySm} ${styles.setUp}`)
-            .on('click', DiscoverMessage.SetUpPressed({ key }))
-            .children(`Set up ${key}…`),
+      key !== null &&
+        h.button
+          .attr('type', 'button')
+          .attr('id', 'discover-set-up')
+          .attr('data-setting', key)
+          .class(`${buttonClasses.primarySm} ${styles.setUp}`)
+          .on('click', DiscoverMessage.SetUpPressed({ key }))
+          .children(`Set up ${key}…`),
     )
 }
 
@@ -1554,38 +1549,36 @@ const technicalView = (h: Html.H<DiscoverMessage>, entry: MarketEntry, anatomy: 
         .class(styles.technical)
         .children(
           h.summary.children('Technical details'),
-          anatomy === null ? null : addsView(h, anatomy),
-          entry.features.length === 0
-            ? null
-            : h.section
-                .attr('id', 'discover-feature-details')
-                .class(panelClasses.section)
-                .children(
-                  h.h3.class(panelClasses.sectionTitle).children('Features in detail'),
-                  h.ul.class(styles.features).children(
-                    ...entry.features.map(feature =>
-                      h.li
-                        .key(feature.id)
-                        .class(styles.feature)
-                        .children(
-                          h.p.class(styles.featureTitle).children(InlineMarkdown(h, feature.title)),
-                          h.p.class(panelClasses.note).children(InlineMarkdown(h, feature.summary)),
-                          h.div
-                            .class(panelClasses.chips)
-                            .children(...feature.surfaces.map(surface => h.span.key(surface).class(panelClasses.chip).children(surface))),
-                        ),
-                    ),
+          anatomy !== null && addsView(h, anatomy),
+          entry.features.length !== 0 &&
+            h.section
+              .attr('id', 'discover-feature-details')
+              .class(panelClasses.section)
+              .children(
+                h.h3.class(panelClasses.sectionTitle).children('Features in detail'),
+                h.ul.class(styles.features).children(
+                  ...entry.features.map(feature =>
+                    h.li
+                      .key(feature.id)
+                      .class(styles.feature)
+                      .children(
+                        h.p.class(styles.featureTitle).children(InlineMarkdown(h, feature.title)),
+                        h.p.class(panelClasses.note).children(InlineMarkdown(h, feature.summary)),
+                        h.div
+                          .class(panelClasses.chips)
+                          .children(...feature.surfaces.map(surface => h.span.key(surface).class(panelClasses.chip).children(surface))),
+                      ),
                   ),
                 ),
-          entry.useCases.length === 0
-            ? null
-            : h.section
-                .attr('id', 'discover-use-cases')
-                .class(panelClasses.section)
-                .children(
-                  h.h3.class(panelClasses.sectionTitle).children('Use cases'),
-                  h.ol.class(panelClasses.note).children(...entry.useCases.map(text => h.li.key(text).children(InlineMarkdown(h, text)))),
-                ),
+              ),
+          entry.useCases.length !== 0 &&
+            h.section
+              .attr('id', 'discover-use-cases')
+              .class(panelClasses.section)
+              .children(
+                h.h3.class(panelClasses.sectionTitle).children('Use cases'),
+                h.ol.class(panelClasses.note).children(...entry.useCases.map(text => h.li.key(text).children(InlineMarkdown(h, text)))),
+              ),
         )
 
 /**
@@ -1615,7 +1608,7 @@ const detailView = (h: Html.H<DiscoverMessage>, entry: MarketEntry, model: Disco
                   .attr('data-state', entry.status)
                   .children(stateWord(entry)),
             signatureBadge(h, entry),
-            entry.version === null ? null : h.span.children(`v${entry.version}`),
+            entry.version !== null && h.span.children(`v${entry.version}`),
             h.span.children(entry.kind === 'builtin' ? 'Built in' : entry.source),
             ...entry.tags.map(tag => facetButton(h, tag, pluginTagTitles[tag])),
           ),
@@ -1626,56 +1619,52 @@ const detailView = (h: Html.H<DiscoverMessage>, entry: MarketEntry, model: Disco
         .attr('id', 'discover-summary')
         .class(styles.summary)
         .children(InlineMarkdown(h, entry.pitch ?? entry.description)),
-      goesWith.length === 0
-        ? null
-        : h.p
-            .attr('id', 'discover-impact')
-            .class(styles.impact)
-            .children(
-              impact === null || impact.turnsOff.length === 0 ? '' : `Disabling it also disables ${impact.turnsOff.join(', ')}. `,
-              impact === null || impact.degrades.length === 0 ? '' : `${impact.degrades.join(', ')} lose${impact.degrades.length === 1 ? 's' : ''} a feature.`,
-            ),
-      files.length === 0
-        ? null
-        : h.ul
-            .attr('id', 'discover-shots')
-            .attr('aria-label', 'Screenshots')
-            .class(styles.strip)
-            .children(...files.map((file, index) => shotView(h, { entry, file, index, shot: model.shots[file] }))),
-      entry.features.length === 0
-        ? null
-        : h.section
-            .attr('id', 'discover-features')
-            .class(panelClasses.section)
-            .children(
-              h.h3.class(panelClasses.sectionTitle).children('Key features'),
-              h.ul
-                .class(styles.keyFeatures)
-                .children(...entry.features.map(feature => h.li.key(feature.id).attr('data-feature', feature.id).children(InlineMarkdown(h, feature.title)))),
-            ),
+      goesWith.length !== 0 &&
+        h.p
+          .attr('id', 'discover-impact')
+          .class(styles.impact)
+          .children(
+            impact === null || impact.turnsOff.length === 0 ? '' : `Disabling it also disables ${impact.turnsOff.join(', ')}. `,
+            impact === null || impact.degrades.length === 0 ? '' : `${impact.degrades.join(', ')} lose${impact.degrades.length === 1 ? 's' : ''} a feature.`,
+          ),
+      files.length !== 0 &&
+        h.ul
+          .attr('id', 'discover-shots')
+          .attr('aria-label', 'Screenshots')
+          .class(styles.strip)
+          .children(...files.map((file, index) => shotView(h, { entry, file, index, shot: model.shots[file] }))),
+      entry.features.length !== 0 &&
+        h.section
+          .attr('id', 'discover-features')
+          .class(panelClasses.section)
+          .children(
+            h.h3.class(panelClasses.sectionTitle).children('Key features'),
+            h.ul
+              .class(styles.keyFeatures)
+              .children(...entry.features.map(feature => h.li.key(feature.id).attr('data-feature', feature.id).children(InlineMarkdown(h, feature.title)))),
+          ),
       stepsView(h, DiscoverSteps.of(model.steps, entry.id), model),
       technicalView(h, entry, anatomy),
-      model.detailError === '' ? null : h.p.attrs({ id: 'discover-detail-error', role: 'alert' }).class(panelClasses.note).children(model.detailError),
-      model.gallery === null || files.length === 0
-        ? null
-        : DiscoverGallery(h, {
-            key: 'discover-gallery',
-            props: {
-              images: files.map(file => ({ uri: file, name: shotName(file), src: model.shots[file]?.src ?? '', place: null })),
-              index: Math.min(model.gallery, files.length - 1),
-              menu: null,
-            },
-            onEmit: event => {
-              switch (event._tag) {
-                case 'Closed':
-                  return DiscoverMessage.GalleryClosed()
-                case 'Stepped':
-                  return DiscoverMessage.GalleryStepped({ delta: event.delta })
-                default:
-                  return undefined
-              }
-            },
-          }),
+      model.detailError !== '' && h.p.attrs({ id: 'discover-detail-error', role: 'alert' }).class(panelClasses.note).children(model.detailError),
+      !(model.gallery === null || files.length === 0) &&
+        DiscoverGallery(h, {
+          key: 'discover-gallery',
+          props: {
+            images: files.map(file => ({ uri: file, name: shotName(file), src: model.shots[file]?.src ?? '', place: null })),
+            index: Math.min(model.gallery, files.length - 1),
+            menu: null,
+          },
+          onEmit: event => {
+            switch (event._tag) {
+              case 'Closed':
+                return DiscoverMessage.GalleryClosed()
+              case 'Stepped':
+                return DiscoverMessage.GalleryStepped({ delta: event.delta })
+              default:
+                return undefined
+            }
+          },
+        }),
     )
 }
 
@@ -1743,17 +1732,14 @@ const toastView = (h: Html.H<DiscoverMessage>, toast: DiscoverModel['toast']) =>
         .attr('role', 'status')
         .class(toastClasses.toast)
         .children(
-          h.span
-            .class(toastClasses.message)
-            .children(h.strong.children(toast.text), toast.adds === '' ? null : h.span.class(styles.toastAdds).children(toast.adds)),
-          toast.undo === null
-            ? null
-            : h.button
-                .attr('type', 'button')
-                .attr('data-toast-undo', toast.plugin)
-                .class(buttonClasses.ghostSm)
-                .on('click', DiscoverMessage.Toggle({ id: toast.plugin, enable: toast.undo, undo: true }))
-                .children('Undo'),
+          h.span.class(toastClasses.message).children(h.strong.children(toast.text), toast.adds !== '' && h.span.class(styles.toastAdds).children(toast.adds)),
+          toast.undo !== null &&
+            h.button
+              .attr('type', 'button')
+              .attr('data-toast-undo', toast.plugin)
+              .class(buttonClasses.ghostSm)
+              .on('click', DiscoverMessage.Toggle({ id: toast.plugin, enable: toast.undo, undo: true }))
+              .children('Undo'),
         )
 
 /** Under the header: the read's refusal, the read still running, a plugin's page, or the grid. */
@@ -2028,9 +2014,8 @@ export const DiscoverNoDeps = DiscoverDef.make({
           count: model.loaded ? model.entries.length : undefined,
           leading: model.loaded && model.entries.some(entry => entry.id === model.selected) ? [backButton(h)] : [],
         }),
-        model.notice === null
-          ? null
-          : h.div.attr('id', 'discover-notice').children(render(h, CatalogView.notice({ tone: model.notice.tone, message: model.notice.message }))),
+        model.notice !== null &&
+          h.div.attr('id', 'discover-notice').children(render(h, CatalogView.notice({ tone: model.notice.tone, message: model.notice.message }))),
         grantView(h, model),
         bodyView(h, model),
         toastView(h, model.toast),

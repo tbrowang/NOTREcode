@@ -320,12 +320,11 @@ export const ImageGallery = GalleryDef.make({
                       ),
                     // How far in the picture is, in the reader's words, the moment it is not fitted: the one number a
                     // zoom needs to say.
-                    zoom.scale === 1
-                      ? null
-                      : h.span
-                          .attr('data-part', 'gallery-zoom')
-                          .attr('role', 'status')
-                          .children(`${Math.round(zoom.scale * 100)}%`),
+                    zoom.scale !== 1 &&
+                      h.span
+                        .attr('data-part', 'gallery-zoom')
+                        .attr('role', 'status')
+                        .children(`${Math.round(zoom.scale * 100)}%`),
                     dialog
                       .initialFocus(h.button)
                       .attr('type', 'button')
@@ -364,13 +363,12 @@ export const ImageGallery = GalleryDef.make({
                                           .attr('alt', '')
                                           .attr('aria-hidden', 'true')
                                           .on('error', GalleryMessage.BrokeImage({ uri: image.uri, src: image.src })),
-                                    image.place === null
-                                      ? null
-                                      : h.span
-                                          .class(styles.thumbNumber)
-                                          .attr('data-part', 'thumb-number')
-                                          .attr('aria-hidden', 'true')
-                                          .children(String(image.place.number)),
+                                    image.place !== null &&
+                                      h.span
+                                        .class(styles.thumbNumber)
+                                        .attr('data-part', 'thumb-number')
+                                        .attr('aria-hidden', 'true')
+                                        .children(String(image.place.number)),
                                   ),
                                 ),
                             ),
@@ -380,13 +378,12 @@ export const ImageGallery = GalleryDef.make({
                 ),
             ),
             // In the dialog, after its viewport: the modal makes everything outside it inert (owner round 12).
-            menu === null
-              ? null
-              : inlineImageMenu(h, {
-                  ...menu,
-                  pick: action => GalleryMessage.PickedMenu({ action }),
-                  close: GalleryMessage.ClosedMenu(),
-                }),
+            menu !== null &&
+              inlineImageMenu(h, {
+                ...menu,
+                pick: action => GalleryMessage.PickedMenu({ action }),
+                close: GalleryMessage.ClosedMenu(),
+              }),
           ),
         ),
     })

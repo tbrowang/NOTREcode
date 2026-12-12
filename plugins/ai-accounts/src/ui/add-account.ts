@@ -567,16 +567,15 @@ export const AddAccountDialogNoDeps = AddAccountDef.make({
                 .on('blur', AddAccountMessage.FinishedName())
                 .on('keydown', ({ key }) => (key === 'Enter' || key === 'Escape' ? AddAccountMessage.FinishedName() : undefined))
             : h.p.class(styles.name).attr('data-add-name', '').children(model.name),
-          model.editingName
-            ? null
-            : h.button
-                .attr('type', 'button')
-                .attr('aria-label', 'Rename account')
-                .attr('data-tip', 'Rename')
-                .attr('data-add-rename', '')
-                .class(buttonClasses.iconSm)
-                .on('click', AddAccountMessage.PressedEditName())
-                .children(h.span.class(panelGlyphs.pencil).attr('aria-hidden', 'true')),
+          !model.editingName &&
+            h.button
+              .attr('type', 'button')
+              .attr('aria-label', 'Rename account')
+              .attr('data-tip', 'Rename')
+              .attr('data-add-rename', '')
+              .class(buttonClasses.iconSm)
+              .on('click', AddAccountMessage.PressedEditName())
+              .children(h.span.class(panelGlyphs.pencil).attr('aria-hidden', 'true')),
         )
       const modes =
         kind === null || !keyProviders.has(kind)
@@ -682,16 +681,15 @@ export const AddAccountDialogNoDeps = AddAccountDef.make({
           modes,
           ...(model.mode === 'subscription' && kind !== null ? subscription(kind) : apiKey),
           fold({ name: 'how', label: 'How this works', open: model.howOpen, onToggle: AddAccountMessage.ToggledHow() }),
-          model.howOpen
-            ? h.p
-                .attr('id', id('how'))
-                .class(styles.note)
-                .children(
-                  model.mode === 'subscription'
-                    ? "The sign-in runs in the provider's official CLI, inside this account's own private profile, and notrecode never reads its tokens. Verify asks that CLI whether it is signed in and adds the account only then; Cancel removes the profile again."
-                    : 'The key goes to the first ready secret store on this machine and is resolved on the server when a model is called. The account holds only its secret: reference and is added once that reference resolves.',
-                )
-            : null,
+          model.howOpen &&
+            h.p
+              .attr('id', id('how'))
+              .class(styles.note)
+              .children(
+                model.mode === 'subscription'
+                  ? "The sign-in runs in the provider's official CLI, inside this account's own private profile, and notrecode never reads its tokens. Verify asks that CLI whether it is signed in and adds the account only then; Cancel removes the profile again."
+                  : 'The key goes to the first ready secret store on this machine and is resolved on the server when a model is called. The account holds only its secret: reference and is added once that reference resolves.',
+              ),
         )
     }
     return Dialog(h, {
@@ -730,19 +728,18 @@ export const AddAccountDialogNoDeps = AddAccountDef.make({
                         .children(h.span.class(panelGlyphs.close).attr('aria-hidden', 'true')),
                     ),
                   step._tag === 'choose' ? chooser() : connect(step.choice),
-                  model.busy === 'preparing' ? h.p.class(styles.note).attr('role', 'status').children('Preparing a private profile…') : null,
-                  model.error === '' ? null : h.p.attr('role', 'alert').attr('data-add-error', '').class(inlineError).children(model.error),
+                  model.busy === 'preparing' && h.p.class(styles.note).attr('role', 'status').children('Preparing a private profile…'),
+                  model.error !== '' && h.p.attr('role', 'alert').attr('data-add-error', '').class(inlineError).children(model.error),
                   h.div
                     .class(styles.footer)
                     .children(
-                      step._tag === 'connect'
-                        ? h.button
-                            .attr('type', 'button')
-                            .attr('data-add-back', '')
-                            .class(buttonClasses.ghost)
-                            .on('click', AddAccountMessage.PressedBack())
-                            .children('Back')
-                        : null,
+                      step._tag === 'connect' &&
+                        h.button
+                          .attr('type', 'button')
+                          .attr('data-add-back', '')
+                          .class(buttonClasses.ghost)
+                          .on('click', AddAccountMessage.PressedBack())
+                          .children('Back'),
                       h.button
                         .attr('type', 'button')
                         .attr('data-add-cancel', '')

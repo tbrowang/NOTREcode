@@ -185,18 +185,17 @@ export const PairPhonePopoverNoDeps = Def.make({
                 ? trigger.attr('aria-label', 'Pair a phone').attr('data-tip-side', 'right').class(buttonClasses.iconHeader, styles.rail).children(glyph)
                 : trigger.class(buttonClasses.ghost, styles.menuRow).children(glyph, 'Pair a phone'),
             }),
-            portal === undefined
-              ? null
-              : portal.children(
-                  popover.positioner(h.div.class(styles.floating)).children(
-                    popover
-                      .popup(h.div)
-                      .attr('data-pair-phone', 'popover')
-                      .attr('aria-label', 'Pair a phone')
-                      .class(styles.popup)
-                      .children(h.p.class(styles.title).children('Pair a phone'), ...body(h, model)),
-                  ),
+            portal !== undefined &&
+              portal.children(
+                popover.positioner(h.div.class(styles.floating)).children(
+                  popover
+                    .popup(h.div)
+                    .attr('data-pair-phone', 'popover')
+                    .attr('aria-label', 'Pair a phone')
+                    .class(styles.popup)
+                    .children(h.p.class(styles.title).children('Pair a phone'), ...body(h, model)),
                 ),
+              ),
           )
         },
       }),

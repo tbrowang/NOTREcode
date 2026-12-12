@@ -406,7 +406,7 @@ const railRows = <M, R>(inputs: RailPopoverInputs<M, R>, rail: ReadonlyArray<Rai
       .attr('data-wb-rail-row', panel.id)
       .on('click', wrap(LayoutMessage.ActivatedTab({ panel: panel.id })))
       .children(
-        member ? h.span.class(styles.indent).attr('aria-hidden', 'true') : null,
+        member && h.span.class(styles.indent).attr('aria-hidden', 'true'),
         h.span
           .class(inputs.classes.icon)
           .attr('aria-hidden', 'true')
@@ -510,14 +510,14 @@ const addContents = <M, R>(
       .attr('aria-label', 'Views')
       .class(styles.list)
       .children(
-        onRail || strip.length > 0 ? h.p.class(inputs.classes.heading).attr('aria-hidden', 'true').children('On the rail') : null,
+        (onRail || strip.length > 0) && h.p.class(inputs.classes.heading).attr('aria-hidden', 'true').children('On the rail'),
         ...railRows(inputs, rail),
         ...strip.map(panel => checkRow(panel, true)),
-        hidden.length === 0 ? null : h.p.class(inputs.classes.heading).attr('aria-hidden', 'true').children('Hidden'),
+        hidden.length !== 0 && h.p.class(inputs.classes.heading).attr('aria-hidden', 'true').children('Hidden'),
         ...hidden.map(panel => checkRow(panel, false)),
-        (onRail || strip.length > 0 || hidden.length > 0) && kinds.length > 0
-          ? h.p.class(inputs.classes.heading).attr('aria-hidden', 'true').children('Add to the rail')
-          : null,
+        (onRail || strip.length > 0 || hidden.length > 0) &&
+          kinds.length > 0 &&
+          h.p.class(inputs.classes.heading).attr('aria-hidden', 'true').children('Add to the rail'),
         kinds.length === 0
           ? onRail || strip.length > 0 || hidden.length > 0
             ? null
@@ -541,14 +541,13 @@ const addContents = <M, R>(
       ),
     h.div.class(styles.foot).children(
       // A phone draws no rail to drop views into a folder: it offers none to make.
-      model.phone
-        ? null
-        : inputs.menuItem({
-            label: 'New folder',
-            message: LayoutMessage.EditedRail({ edit: { _tag: 'CreateFolder', side: options.side, name: '' } }),
-            data: ['data-wb-rail-new-folder', options.side],
-            icon: 'folder',
-          }),
+      !model.phone &&
+        inputs.menuItem({
+          label: 'New folder',
+          message: LayoutMessage.EditedRail({ edit: { _tag: 'CreateFolder', side: options.side, name: '' } }),
+          data: ['data-wb-rail-new-folder', options.side],
+          icon: 'folder',
+        }),
       inputs.menuItem({
         label: 'Organize rail…',
         message: LayoutMessage.RequestedRailOrganize({ side: options.side }),

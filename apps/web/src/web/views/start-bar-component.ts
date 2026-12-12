@@ -448,8 +448,8 @@ export const StartBarNoDeps = StartBarDef.make({
             .children(
               h.span
                 .class(styles.title)
-                .children(h.span.class(classes(styles.name, truncate)).children(row.label), when === '' ? null : h.span.class(styles.age).children(when)),
-              row.meta === undefined || row.meta === '' ? null : h.span.class(classes(styles.meta, truncate)).children(row.meta),
+                .children(h.span.class(classes(styles.name, truncate)).children(row.label), when !== '' && h.span.class(styles.age).children(when)),
+              !(row.meta === undefined || row.meta === '') && h.span.class(classes(styles.meta, truncate)).children(row.meta),
             ),
         )
     }
@@ -551,7 +551,7 @@ export const StartBarNoDeps = StartBarDef.make({
                       ),
                       combobox.list(h.div.class(styles.list)).children(...groupsView(combobox)),
                       combobox.empty(h.div.class(styles.note)).children('Nothing matches'),
-                      model.error === '' ? null : h.p.class(styles.error).attr('role', 'alert').children(model.error),
+                      model.error !== '' && h.p.class(styles.error).attr('role', 'alert').children(model.error),
                     ),
                 ),
               ),
@@ -640,7 +640,7 @@ export const StartBarNoDeps = StartBarDef.make({
               ),
           ),
       })
-    const host = h.span.children(hostChip, model.hostOpen ? hostMenu() : null)
+    const host = h.span.children(hostChip, model.hostOpen && hostMenu())
     return h.span.class(styles.bar).attr('id', props.id).attr('data-part', 'start-bar').children(where, host)
   },
 })

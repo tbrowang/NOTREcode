@@ -217,7 +217,7 @@ export const LiveWork = LiveWorkDef.make({
     ToggledWorking: $ => $.evolve({ working: !$.model.working }),
     PressedRuns: $ => $.emit(LiveWorkEvents.Open({ kind: 'runs', params: {} })),
   },
-  view: (h, model) => h.div.attr('data-part', 'live-work').children(h.props.busy ? workingView(h, model, h.props) : null),
+  view: (h, model) => h.div.attr('data-part', 'live-work').children(h.props.busy && workingView(h, model, h.props)),
 })
 
 /**
@@ -265,28 +265,27 @@ const workingView = (h: Html.H<typeof LiveWorkMessage.Type>, model: typeof LiveW
           .on('click', LiveWorkMessage.PressedRuns())
           .children(h.span.class(stackRow.openWords).children('Open in Runs'), h.span.class(stackIcons.external).attr('aria-hidden', 'true')),
       ),
-      model.working
-        ? h.ol
-            .class(working.steps)
-            .attr('data-part', 'working-steps')
-            .children(
-              ...(steps.length === 0
-                ? [h.li.class(working.step).children('Thinking')]
-                : steps.map(step =>
-                    h.li
-                      .key(step.callId)
-                      .class(working.step)
-                      .attr('data-step', step.callId)
-                      .attr('data-status', step.status)
-                      .children(
-                        h.span.class(stepMarks[step.status]).attr('aria-hidden', 'true'),
-                        h.span.class(srOnly).children(step.status),
-                        h.span.class(working.stepTool).children(Format.toolLabel(step.tool)),
-                        h.span.class(classes(stackRow.detail, stackText)).attrs(stackReadable(step.detail)).children(step.detail),
-                        h.span.class(stackRow.duration).children(stepTime(step, model.now)),
-                      ),
-                  )),
-            )
-        : null,
+      model.working &&
+        h.ol
+          .class(working.steps)
+          .attr('data-part', 'working-steps')
+          .children(
+            ...(steps.length === 0
+              ? [h.li.class(working.step).children('Thinking')]
+              : steps.map(step =>
+                  h.li
+                    .key(step.callId)
+                    .class(working.step)
+                    .attr('data-step', step.callId)
+                    .attr('data-status', step.status)
+                    .children(
+                      h.span.class(stepMarks[step.status]).attr('aria-hidden', 'true'),
+                      h.span.class(srOnly).children(step.status),
+                      h.span.class(working.stepTool).children(Format.toolLabel(step.tool)),
+                      h.span.class(classes(stackRow.detail, stackText)).attrs(stackReadable(step.detail)).children(step.detail),
+                      h.span.class(stackRow.duration).children(stepTime(step, model.now)),
+                    ),
+                )),
+          ),
     )
 }

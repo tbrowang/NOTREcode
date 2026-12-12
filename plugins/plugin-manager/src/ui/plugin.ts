@@ -396,15 +396,14 @@ const PluginPanelDef = Html.component({ name: 'PluginPanel', model: PluginPanelM
 
 const listSection = PluginPanelDef.fragment(
   (h, _model: PluginPanelModel, options: { readonly id: string; readonly title: string; readonly rows: ReadonlyArray<string>; readonly mono?: boolean }) =>
-    options.rows.length === 0
-      ? null
-      : h.section
-          .attr('data-plugin-section', options.id)
-          .class(styles.section)
-          .children(
-            h.h2.class(styles.sectionTitle).children(options.title),
-            h.ul.class(options.mono === true ? `${styles.rows} ${styles.mono}` : styles.rows).children(...options.rows.map(row => h.li.key(row).children(row))),
-          ),
+    options.rows.length !== 0 &&
+    h.section
+      .attr('data-plugin-section', options.id)
+      .class(styles.section)
+      .children(
+        h.h2.class(styles.sectionTitle).children(options.title),
+        h.ul.class(options.mono === true ? `${styles.rows} ${styles.mono}` : styles.rows).children(...options.rows.map(row => h.li.key(row).children(row))),
+      ),
 )
 
 const columnTitles = { needs: 'Needs', plugin: '', reaches: 'Reaches' } satisfies Record<AnatomyColumn, string>
@@ -416,17 +415,16 @@ const groupView = PluginPanelDef.fragment((h, model: PluginPanelModel, group: Re
     .attr('data-anatomy-group', group.id)
     .class(styles.group)
     .children(
-      group.title === '' ? null : h.p.class(styles.groupTitle).children(group.title),
-      folds
-        ? h.button
-            .attr('type', 'button')
-            .attr('data-anatomy-expand', group.id)
-            .attr('aria-expanded', String(!folded))
-            .class(buttonClasses.ghostXs)
-            .on('click', () => PluginPanelMessage.ToggledGroup({ group: group.id }))
-            .children(`${group.items.length} ${group.noun}`)
-        : null,
-      folded ? null : h.ul.class(styles.chips).children(...group.items.map(item => h.li.key(item).children(item))),
+      group.title !== '' && h.p.class(styles.groupTitle).children(group.title),
+      folds &&
+        h.button
+          .attr('type', 'button')
+          .attr('data-anatomy-expand', group.id)
+          .attr('aria-expanded', String(!folded))
+          .class(buttonClasses.ghostXs)
+          .on('click', () => PluginPanelMessage.ToggledGroup({ group: group.id }))
+          .children(`${group.items.length} ${group.noun}`),
+      !folded && h.ul.class(styles.chips).children(...group.items.map(item => h.li.key(item).children(item))),
     )
 })
 
@@ -449,15 +447,14 @@ const anatomyView = PluginPanelDef.fragment((h, model: PluginPanelModel, anatomy
     .children(
       h.div.class(styles.cardHead).children(
         h.h2.class(styles.sectionTitle).children('Anatomy'),
-        AnatomyCard.diagramOffered(anatomy)
-          ? h.button
-              .attr('type', 'button')
-              .attr('id', 'plugin-anatomy-diagram')
-              .attr('aria-pressed', String(model.diagram))
-              .class(buttonClasses.ghostSm)
-              .on('click', () => PluginPanelMessage.ToggledDiagram())
-              .children('Diagram')
-          : null,
+        AnatomyCard.diagramOffered(anatomy) &&
+          h.button
+            .attr('type', 'button')
+            .attr('id', 'plugin-anatomy-diagram')
+            .attr('aria-pressed', String(model.diagram))
+            .class(buttonClasses.ghostSm)
+            .on('click', () => PluginPanelMessage.ToggledDiagram())
+            .children('Diagram'),
       ),
       model.diagram && AnatomyCard.diagramOffered(anatomy)
         ? // A fenced block like any other: the diagrams plugin draws it, and with that plugin off it reads as code.
@@ -485,18 +482,17 @@ const carouselView = PluginPanelDef.fragment((h, model: PluginPanelModel, detail
     .attr('id', 'plugin-shots')
     .class(styles.section)
     .children(
-      surfaces.size > 1
-        ? PanelParts.segmented(h, {
-            label: 'Screenshots of',
-            value: model.surface,
-            options: [
-              { value: 'desktop', label: 'Desktop' },
-              { value: 'phone', label: 'Phone' },
-            ],
-            onPick: value => PluginPanelMessage.ChoseSurface({ surface: value === 'phone' ? 'phone' : 'desktop' }),
-            marker: 'data-shot-surface',
-          })
-        : null,
+      surfaces.size > 1 &&
+        PanelParts.segmented(h, {
+          label: 'Screenshots of',
+          value: model.surface,
+          options: [
+            { value: 'desktop', label: 'Desktop' },
+            { value: 'phone', label: 'Phone' },
+          ],
+          onPick: value => PluginPanelMessage.ChoseSurface({ surface: value === 'phone' ? 'phone' : 'desktop' }),
+          marker: 'data-shot-surface',
+        }),
       src === undefined
         ? h.div.class(model.surface === 'phone' ? `${styles.frame} ${styles.phoneFrame}` : styles.frame).attr('aria-busy', 'true')
         : h.img
@@ -568,24 +564,23 @@ const overviewView = PluginPanelDef.fragment((h, model: PluginPanelModel, detail
     ...detail.diagnostics.map(line => h.p.class(panelClasses.error).children(line)),
     h.div.class(styles.overview).children(
       h.div.class(styles.overviewMain).children(
-        pitch === '' ? null : h.p.class(styles.pitch).attr('data-plugin-pitch', '').children(pitch),
-        detail.useCases.length === 0
-          ? null
-          : h.section
-              .attr('data-plugin-section', 'use-cases')
-              .class(styles.section)
-              .children(
-                h.h3.class(styles.sectionTitle).children('Use cases'),
-                h.ol.class(styles.useCases).children(
-                  ...detail.useCases.map((text, index) =>
-                    h.li
-                      .key(String(index))
-                      .attr('data-plugin-use-case', String(index))
-                      .children(richText(h, model, text)),
-                  ),
+        pitch !== '' && h.p.class(styles.pitch).attr('data-plugin-pitch', '').children(pitch),
+        detail.useCases.length !== 0 &&
+          h.section
+            .attr('data-plugin-section', 'use-cases')
+            .class(styles.section)
+            .children(
+              h.h3.class(styles.sectionTitle).children('Use cases'),
+              h.ol.class(styles.useCases).children(
+                ...detail.useCases.map((text, index) =>
+                  h.li
+                    .key(String(index))
+                    .attr('data-plugin-use-case', String(index))
+                    .children(richText(h, model, text)),
                 ),
               ),
-        detail.gallery.length > 0 ? carouselView(h, model, detail) : null,
+            ),
+        detail.gallery.length > 0 && carouselView(h, model, detail),
       ),
       h.aside
         .class(styles.aside)
@@ -773,26 +768,25 @@ const contributionsView = PluginPanelDef.fragment((h, model: PluginPanelModel, a
                       h.span.class(styles.mono).children(area),
                       h.span.class(styles.count).children(String(operations.length)),
                     ),
-                  open
-                    ? h.ul.class(`${styles.reaches} ${styles.indent}`).children(
-                        ...operations.map(id =>
-                          h.li
-                            .key(id)
-                            .class(styles.reach)
-                            .children(
-                              h.span.class(`${styles.reachTitle} ${styles.mono}`).children(id),
-                              h.span,
-                              h.button
-                                .attr('type', 'button')
-                                .attr('data-run-operation', id)
-                                .attr('aria-label', `Run ${id}`)
-                                .class(buttonClasses.ghostXs)
-                                .on('click', () => PluginPanelMessage.RanOperation({ operation: id }))
-                                .children('Run'),
-                            ),
-                        ),
-                      )
-                    : null,
+                  open &&
+                    h.ul.class(`${styles.reaches} ${styles.indent}`).children(
+                      ...operations.map(id =>
+                        h.li
+                          .key(id)
+                          .class(styles.reach)
+                          .children(
+                            h.span.class(`${styles.reachTitle} ${styles.mono}`).children(id),
+                            h.span,
+                            h.button
+                              .attr('type', 'button')
+                              .attr('data-run-operation', id)
+                              .attr('aria-label', `Run ${id}`)
+                              .class(buttonClasses.ghostXs)
+                              .on('click', () => PluginPanelMessage.RanOperation({ operation: id }))
+                              .children('Run'),
+                          ),
+                      ),
+                    ),
                 )
             }),
           ),
@@ -805,12 +799,11 @@ const contributionsView = PluginPanelDef.fragment((h, model: PluginPanelModel, a
           .children(
             h.h2.class(styles.sectionTitle).children('Agent tools and CLI'),
             h.ul.class(styles.reaches).children(
-              anatomy.operations.length === 0
-                ? null
-                : h.li
-                    .key('tools')
-                    .class(styles.reach)
-                    .children(h.span.class(styles.reachTitle).children(plural(anatomy.operations.length, 'agent tool', 'agent tools'))),
+              anatomy.operations.length !== 0 &&
+                h.li
+                  .key('tools')
+                  .class(styles.reach)
+                  .children(h.span.class(styles.reachTitle).children(plural(anatomy.operations.length, 'agent tool', 'agent tools'))),
               ...anatomy.cli.map(each =>
                 h.li
                   .key(each.command)
@@ -871,12 +864,11 @@ const contributionsView = PluginPanelDef.fragment((h, model: PluginPanelModel, a
     .attr('data-plugin-sections', anatomy.id)
     .attr('data-order', order.join(' '))
     .children(
-      impact === null
-        ? null
-        : h.p
-            .attr('data-plugin-impact', impact.id)
-            .class(impact.core ? styles.muted : styles.impact)
-            .children(impactLine(impact)),
+      impact !== null &&
+        h.p
+          .attr('data-plugin-impact', impact.id)
+          .class(impact.core ? styles.muted : styles.impact)
+          .children(impactLine(impact)),
       ...sections,
       // The generated picture last: what a person reads above, how it is wired here (§4.1).
       h.section
@@ -914,57 +906,54 @@ const permissionsView = PluginPanelDef.fragment((h, model: PluginPanelModel, det
 const versionsView = PluginPanelDef.fragment((h, model: PluginPanelModel, detail: PluginDetail) => {
   const versions = versionsOf(model, detail)
   return h.div.class(styles.body).children(
-    model.notes.length === 0
-      ? null
-      : h.section
-          .attr('data-plugin-section', 'changelog')
-          .class(styles.section)
-          .children(
-            h.h2.class(styles.sectionTitle).children('Changelog'),
-            h.ul.class(styles.rows).children(
-              ...model.notes.map(note =>
-                h.li
-                  .key(noteId(note))
-                  .attr('data-note', noteId(note))
-                  .attr('data-unread', String(model.unread.includes(noteId(note))))
-                  .children(
-                    h.strong.children(`${note.version}${model.unread.includes(noteId(note)) ? ' · new' : ''}`),
-                    h.span.class(styles.muted).children(` ${note.date}`),
-                    h.ul.class(styles.rows).children(...note.lines.map(line => h.li.key(line).children(line))),
-                  ),
-              ),
+    model.notes.length !== 0 &&
+      h.section
+        .attr('data-plugin-section', 'changelog')
+        .class(styles.section)
+        .children(
+          h.h2.class(styles.sectionTitle).children('Changelog'),
+          h.ul.class(styles.rows).children(
+            ...model.notes.map(note =>
+              h.li
+                .key(noteId(note))
+                .attr('data-note', noteId(note))
+                .attr('data-unread', String(model.unread.includes(noteId(note))))
+                .children(
+                  h.strong.children(`${note.version}${model.unread.includes(noteId(note)) ? ' · new' : ''}`),
+                  h.span.class(styles.muted).children(` ${note.date}`),
+                  h.ul.class(styles.rows).children(...note.lines.map(line => h.li.key(line).children(line))),
+                ),
             ),
           ),
-    versions.length === 0
-      ? null
-      : h.section
-          .attr('data-plugin-section', 'file-versions')
-          .class(styles.section)
-          .children(
-            h.h2.class(styles.sectionTitle).children('File versions'),
-            h.ul.class(styles.rows).children(
-              ...versions.map(entry =>
-                h.li
-                  .key(String(entry.id))
-                  .attr('data-version', String(entry.id))
-                  .attr('data-version-status', entry.status)
-                  .class(styles.cardHead)
-                  .children(
-                    h.span.children(
-                      `#${entry.id} · ${PluginVersions.whenText(entry.at)} · ${PluginVersions.versionWords[entry.status]}${entry.reason === undefined ? '' : ` — ${entry.reason}`}`,
-                    ),
-                    entry.status === 'active'
-                      ? null
-                      : h.button
-                          .attr('type', 'button')
-                          .attr('data-version-revert', String(entry.id))
-                          .class(buttonClasses.secondarySm)
-                          .on('click', () => PluginPanelMessage.ClickedRevert({ to: entry.id }))
-                          .children('Revert'),
+        ),
+    versions.length !== 0 &&
+      h.section
+        .attr('data-plugin-section', 'file-versions')
+        .class(styles.section)
+        .children(
+          h.h2.class(styles.sectionTitle).children('File versions'),
+          h.ul.class(styles.rows).children(
+            ...versions.map(entry =>
+              h.li
+                .key(String(entry.id))
+                .attr('data-version', String(entry.id))
+                .attr('data-version-status', entry.status)
+                .class(styles.cardHead)
+                .children(
+                  h.span.children(
+                    `#${entry.id} · ${PluginVersions.whenText(entry.at)} · ${PluginVersions.versionWords[entry.status]}${entry.reason === undefined ? '' : ` — ${entry.reason}`}`,
                   ),
-              ),
+                  entry.status !== 'active' &&
+                    h.button
+                      .attr('type', 'button')
+                      .attr('data-version-revert', String(entry.id))
+                      .class(buttonClasses.secondarySm)
+                      .on('click', () => PluginPanelMessage.ClickedRevert({ to: entry.id }))
+                      .children('Revert'),
+                ),
             ),
           ),
+        ),
   )
 })
 
@@ -1085,7 +1074,7 @@ export const PluginPanelNoDeps = PluginPanelDef.make({
                   marker: 'data-plugin-tab',
                 }),
               ),
-              model.error === '' ? null : PanelParts.error(h, { message: model.error, id: 'plugin-panel-error' }),
+              model.error !== '' && PanelParts.error(h, { message: model.error, id: 'plugin-panel-error' }),
               tabView(h, model, detail, anatomy),
             ),
       )

@@ -196,32 +196,31 @@ const rowView = Def.fragment((h, model: Model, row: Row) => {
           .children(TextKit.duration({ millis: model.now - row.startedAt })),
         openIn('open'),
       ),
-      open
-        ? h.div.class(classes(stackRow.body, phoneTargets)).children(
-            h.pre
-              .class(stackRow.tail)
-              .attr('data-process-row-part', 'output')
-              .children(lastLines(model.output[row.name] ?? '')),
-            h.div.class(stackRow.foot).children(
-              h.span.class(stackRow.footStart).children('Started by this thread'),
-              h.button
-                .attr('type', 'button')
-                .class(stackRow.action)
-                .attr('data-process-row-action', 'open-foot')
-                .attr('aria-label', `Open ${row.name} in Processes`)
-                .on('click', ProcessRowsMessage.PressedOpen({ name: row.name }))
-                .children('Open in Processes'),
-              h.button
-                .attr('type', 'button')
-                .class(stackRow.action)
-                .attr('data-process-row-action', 'stop')
-                .attr('aria-label', `Stop ${row.name}`)
-                .disabled(model.stopping.includes(row.name))
-                .on('click', ProcessRowsMessage.PressedStop({ name: row.name }))
-                .children('Stop'),
-            ),
-          )
-        : null,
+      open &&
+        h.div.class(classes(stackRow.body, phoneTargets)).children(
+          h.pre
+            .class(stackRow.tail)
+            .attr('data-process-row-part', 'output')
+            .children(lastLines(model.output[row.name] ?? '')),
+          h.div.class(stackRow.foot).children(
+            h.span.class(stackRow.footStart).children('Started by this thread'),
+            h.button
+              .attr('type', 'button')
+              .class(stackRow.action)
+              .attr('data-process-row-action', 'open-foot')
+              .attr('aria-label', `Open ${row.name} in Processes`)
+              .on('click', ProcessRowsMessage.PressedOpen({ name: row.name }))
+              .children('Open in Processes'),
+            h.button
+              .attr('type', 'button')
+              .class(stackRow.action)
+              .attr('data-process-row-action', 'stop')
+              .attr('aria-label', `Stop ${row.name}`)
+              .disabled(model.stopping.includes(row.name))
+              .on('click', ProcessRowsMessage.PressedStop({ name: row.name }))
+              .children('Stop'),
+          ),
+        ),
     )
 })
 
@@ -272,18 +271,17 @@ export const ProcessRowsNoDeps = Def.make({
       .class(styles.rows)
       .children(
         ...model.rows.map(row => rowView(h, model, row)),
-        model.error === '' ? null : h.p.class(inlineError).attr('role', 'alert').attr('data-process-rows-error', '').children(model.error),
-        model.restart === 'none'
-          ? null
-          : h.div.class(phoneTargets).children(
-              h.button
-                .attr('type', 'button')
-                .class(stackRow.action)
-                .attr('data-process-rows-action', 'restart-supervisor')
-                .disabled(model.restart === 'restarting')
-                .on('click', ProcessRowsMessage.PressedRestart())
-                .children(model.restart === 'restarting' ? 'Restarting supervisor…' : 'Restart supervisor'),
-            ),
+        model.error !== '' && h.p.class(inlineError).attr('role', 'alert').attr('data-process-rows-error', '').children(model.error),
+        model.restart !== 'none' &&
+          h.div.class(phoneTargets).children(
+            h.button
+              .attr('type', 'button')
+              .class(stackRow.action)
+              .attr('data-process-rows-action', 'restart-supervisor')
+              .disabled(model.restart === 'restarting')
+              .on('click', ProcessRowsMessage.PressedRestart())
+              .children(model.restart === 'restarting' ? 'Restarting supervisor…' : 'Restart supervisor'),
+          ),
       ),
 })
 

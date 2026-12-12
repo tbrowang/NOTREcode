@@ -417,16 +417,15 @@ const rowContent = (h: BellH, row: Row) => {
 
 const rowActions = (h: BellH, row: Row) =>
   h.span.class(styles.actions).children(
-    row.item.status === 'unread'
-      ? h.button
-          .attr('type', 'button')
-          .attr('aria-label', `Mark “${row.item.title}” read`)
-          .attr('data-tip', 'Mark read')
-          .attr('data-inbox-read', row.item.id)
-          .class(buttonClasses.iconSm)
-          .on('click', BellMessage.PressedRead({ id: row.item.id }))
-          .children(h.span.class(glyphs.check).attr('aria-hidden', 'true'))
-      : null,
+    row.item.status === 'unread' &&
+      h.button
+        .attr('type', 'button')
+        .attr('aria-label', `Mark “${row.item.title}” read`)
+        .attr('data-tip', 'Mark read')
+        .attr('data-inbox-read', row.item.id)
+        .class(buttonClasses.iconSm)
+        .on('click', BellMessage.PressedRead({ id: row.item.id }))
+        .children(h.span.class(glyphs.check).attr('aria-hidden', 'true')),
     h.button
       .attr('type', 'button')
       .attr('aria-label', `Archive “${row.item.title}”`)
@@ -465,14 +464,13 @@ const countOf = (model: Model, filter: Filter) => (filter === 'for-you' ? model.
 const head = (h: BellH, model: Model) => [
   h.div.class(styles.head).children(
     h.h2.class(styles.title).children('Notifications'),
-    model.unread > 0
-      ? h.button
-          .attr('type', 'button')
-          .attr('data-inbox-read-all', '')
-          .class(buttonClasses.ghostXs)
-          .on('click', BellMessage.Picked({ value: 'read-all' }))
-          .children('Mark all read')
-      : null,
+    model.unread > 0 &&
+      h.button
+        .attr('type', 'button')
+        .attr('data-inbox-read-all', '')
+        .class(buttonClasses.ghostXs)
+        .on('click', BellMessage.Picked({ value: 'read-all' }))
+        .children('Mark all read'),
   ),
   h.div
     .class(styles.tabs)
@@ -488,7 +486,7 @@ const head = (h: BellH, model: Model) => [
           .attr('data-inbox-filter', filter)
           .class(styles.tab)
           .on('click', BellMessage.Filtered({ filter }))
-          .children(label, countOf(model, filter) === 0 ? null : h.span.class(styles.tabCount).children(String(countOf(model, filter)))),
+          .children(label, countOf(model, filter) !== 0 && h.span.class(styles.tabCount).children(String(countOf(model, filter)))),
       ),
     ),
 ]
@@ -556,48 +554,47 @@ export const InboxBellNoDeps = Def.make({
           .class(buttonClasses.ghost, styles.menuRow)
           .on('click', BellMessage.Toggled({ open: !model.open }))
           .children(h.span.attr('aria-hidden', 'true').children(h.span.class(glyphs.bell)), 'Notifications', pill(styles.menuBadge)),
-        model.open
-          ? h.div.children(
-              h.div
-                .class(styles.backdrop)
-                .attr('aria-hidden', 'true')
-                .on('click', BellMessage.Toggled({ open: false })),
-              h.div
-                .class(styles.sheet)
-                .attr('role', 'dialog')
-                .attr('aria-modal', 'true')
-                .attr('aria-label', 'Notifications')
-                .attr('data-inbox-popover', '')
-                .children(
-                  h.span.class(styles.grabber).attr('aria-hidden', 'true'),
-                  ...head(h, model),
-                  h.div.class(styles.list).children(
-                    ...listBody(h, model, row =>
-                      h.div
-                        .key(row.item.id)
-                        .class('group', styles.row)
-                        .children(
-                          h.button
-                            .attr('type', 'button')
-                            .attr('data-inbox-row', row.item.id)
-                            .class(styles.open)
-                            .on('click', BellMessage.Picked({ value: row.item.id }))
-                            .children(...rowContent(h, row)),
-                          rowActions(h, row),
-                        ),
-                    ),
-                  ),
-                  h.div.class(styles.foot).children(
-                    h.button
-                      .attr('type', 'button')
-                      .attr('data-inbox-open-tab', '')
-                      .class(styles.footItem)
-                      .on('click', BellMessage.Picked({ value: 'open-tab' }))
-                      .children('Open in a tab'),
+        model.open &&
+          h.div.children(
+            h.div
+              .class(styles.backdrop)
+              .attr('aria-hidden', 'true')
+              .on('click', BellMessage.Toggled({ open: false })),
+            h.div
+              .class(styles.sheet)
+              .attr('role', 'dialog')
+              .attr('aria-modal', 'true')
+              .attr('aria-label', 'Notifications')
+              .attr('data-inbox-popover', '')
+              .children(
+                h.span.class(styles.grabber).attr('aria-hidden', 'true'),
+                ...head(h, model),
+                h.div.class(styles.list).children(
+                  ...listBody(h, model, row =>
+                    h.div
+                      .key(row.item.id)
+                      .class('group', styles.row)
+                      .children(
+                        h.button
+                          .attr('type', 'button')
+                          .attr('data-inbox-row', row.item.id)
+                          .class(styles.open)
+                          .on('click', BellMessage.Picked({ value: row.item.id }))
+                          .children(...rowContent(h, row)),
+                        rowActions(h, row),
+                      ),
                   ),
                 ),
-            )
-          : null,
+                h.div.class(styles.foot).children(
+                  h.button
+                    .attr('type', 'button')
+                    .attr('data-inbox-open-tab', '')
+                    .class(styles.footItem)
+                    .on('click', BellMessage.Picked({ value: 'open-tab' }))
+                    .children('Open in a tab'),
+                ),
+              ),
+          ),
       )
     const rows = model.rows ?? []
     return Menu(h, {

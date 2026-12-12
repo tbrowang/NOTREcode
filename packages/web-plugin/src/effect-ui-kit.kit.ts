@@ -128,19 +128,18 @@ const PopoverDemo = Html.component({ name: 'KitPopoverDemo', props: NoProps, mod
         const portal = parts.portal(h.dialog.class(styles.floating))
         return h.span.children(
           parts.trigger({ element: h.button }).attr('type', 'button').class(buttonClasses.secondary).children('Context window'),
-          portal === undefined
-            ? null
-            : portal.children(
-                parts
-                  .positioner(h.div.class(styles.floating))
-                  .children(
-                    parts
-                      .popup(h.div)
-                      .class(`${styles.popup} ${phoneTargets}`)
-                      .attr('aria-label', 'Context window')
-                      .children(h.p.class(styles.title).children('42% used'), h.p.class(styles.text).children('84k of 200k tokens. Compacts at 90%.')),
-                  ),
-              ),
+          portal !== undefined &&
+            portal.children(
+              parts
+                .positioner(h.div.class(styles.floating))
+                .children(
+                  parts
+                    .popup(h.div)
+                    .class(`${styles.popup} ${phoneTargets}`)
+                    .attr('aria-label', 'Context window')
+                    .children(h.p.class(styles.title).children('42% used'), h.p.class(styles.text).children('84k of 200k tokens. Compacts at 90%.')),
+                ),
+            ),
         )
       },
     }),
@@ -162,36 +161,35 @@ const AnchoredDemo = Html.component({ name: 'KitAnchoredDemo', props: NoProps, m
         const portal = parts.portal(h.dialog.class(styles.floating))
         return h.span.children(
           parts.trigger({ element: h.button }).attr('type', 'button').class(buttonClasses.secondary).children('Add a machine…'),
-          portal === undefined
-            ? null
-            : portal.children(
-                h.div.class(anchoredPanel.layer),
-                parts.positioner(h.div.class(styles.floating)).children(
-                  parts
-                    .popup(h.div)
-                    .class(anchoredPanel.popup)
-                    .attr('aria-label', 'Add a machine')
-                    .children(
-                      h.div.class(anchoredPanel.header).children(
-                        h.h2.class(anchoredPanel.title).children('Add a machine'),
-                        h.button
-                          .attr('type', 'button')
-                          .attr('aria-label', 'Close')
-                          .class(buttonClasses.iconSm)
-                          .on('click', OpenMessage.Toggled({ open: false }))
-                          .children(h.span.class(iconMasks.close).attr('aria-hidden', 'true')),
-                      ),
-                      h.div.class(anchoredPanel.body).children(h.p.class(styles.text).children('Pair a laptop, a VPS or a phone-reachable server.')),
-                      h.div.class(anchoredPanel.footer).children(
-                        h.button
-                          .attr('type', 'button')
-                          .class(buttonClasses.primarySm)
-                          .on('click', OpenMessage.Toggled({ open: false }))
-                          .children('Pair'),
-                      ),
+          portal !== undefined &&
+            portal.children(
+              h.div.class(anchoredPanel.layer),
+              parts.positioner(h.div.class(styles.floating)).children(
+                parts
+                  .popup(h.div)
+                  .class(anchoredPanel.popup)
+                  .attr('aria-label', 'Add a machine')
+                  .children(
+                    h.div.class(anchoredPanel.header).children(
+                      h.h2.class(anchoredPanel.title).children('Add a machine'),
+                      h.button
+                        .attr('type', 'button')
+                        .attr('aria-label', 'Close')
+                        .class(buttonClasses.iconSm)
+                        .on('click', OpenMessage.Toggled({ open: false }))
+                        .children(h.span.class(iconMasks.close).attr('aria-hidden', 'true')),
                     ),
-                ),
+                    h.div.class(anchoredPanel.body).children(h.p.class(styles.text).children('Pair a laptop, a VPS or a phone-reachable server.')),
+                    h.div.class(anchoredPanel.footer).children(
+                      h.button
+                        .attr('type', 'button')
+                        .class(buttonClasses.primarySm)
+                        .on('click', OpenMessage.Toggled({ open: false }))
+                        .children('Pair'),
+                    ),
+                  ),
               ),
+            ),
         )
       },
     }),
@@ -366,7 +364,7 @@ const ComboboxDemo = Html.component({ name: 'KitComboboxDemo', props: NoProps, m
                   combobox
                     .list(h.div)
                     .children(...shown.map(operation => combobox.item({ element: h.div, value: operation }).class(styles.option).children(operation))),
-                  shown.length === 0 ? h.p.class(styles.text).children('No operation matches.') : null,
+                  shown.length === 0 && h.p.class(styles.text).children('No operation matches.'),
                 ),
             ),
         ),

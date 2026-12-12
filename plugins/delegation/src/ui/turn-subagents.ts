@@ -730,8 +730,8 @@ const bodyView = Def.fragment((h, model: Model, row: TurnChild, childCount: numb
       partLabel(h, 'Asked'),
       h.p.class(styles.task).attr('data-part', 'task').children(row.task),
       // A CLI subagent has no thread to open: its steps read here, followed live while it runs.
-      row.steps.length === 0 ? null : partLabel(h, `Steps · ${String(row.steps.length)}`),
-      row.steps.length === 0 ? null : stepsView(h, row),
+      row.steps.length !== 0 && partLabel(h, `Steps · ${String(row.steps.length)}`),
+      row.steps.length !== 0 && stepsView(h, row),
       // The whole closing message, nothing cut: the row above only had room for its first line. A one-line answer the
       // outcome line already reads whole is not said twice, and a running one whose work reads above (its steps, or its
       // own subagents' rows) needs no word that it runs.
@@ -741,30 +741,28 @@ const bodyView = Def.fragment((h, model: Model, row: TurnChild, childCount: numb
             partLabel(h, row.state === 'failed' ? 'Why it failed' : row.state === 'running' ? 'Latest' : 'Answer'),
             h.p.class(styles.text).attr('data-part', 'detail').children(closingOf(row)),
           ]),
-      row.source === 'cli' && row.state !== 'failed'
-        ? null
-        : h.div.class(styles.actions).children(
-            row.state === 'failed' ? retryView(h, model, row) : null,
-            // A delegation's thread opens beside its Stop and Retry; a CLI's call is the row's own ↗ alone.
-            row.source === 'cli'
-              ? null
-              : h.button
-                  .attr('type', 'button')
-                  .class(styles.open)
-                  .attr('data-part', 'open')
-                  .on('click', TurnSubagentsMessage.Pressed({ id: row.id }))
-                  .children(goLabel, h.span.class(classes(stackIcons.external, styles.openIcon)).attr('aria-hidden', 'true')),
-            // A notrecode child that still works can be stopped here; a CLI's own subagent belongs to its CLI.
-            row.state === 'running' && row.source === 'notrecode'
-              ? h.button
-                  .attr('type', 'button')
-                  .class(styles.open)
-                  .attr('data-part', 'stop')
-                  .disabled(model.stopping.includes(row.id))
-                  .on('click', TurnSubagentsMessage.PressedStop({ id: row.id }))
-                  .children('Stop subagent')
-              : null,
-          ),
+      !(row.source === 'cli' && row.state !== 'failed') &&
+        h.div.class(styles.actions).children(
+          row.state === 'failed' && retryView(h, model, row),
+          // A delegation's thread opens beside its Stop and Retry; a CLI's call is the row's own ↗ alone.
+          row.source !== 'cli' &&
+            h.button
+              .attr('type', 'button')
+              .class(styles.open)
+              .attr('data-part', 'open')
+              .on('click', TurnSubagentsMessage.Pressed({ id: row.id }))
+              .children(goLabel, h.span.class(classes(stackIcons.external, styles.openIcon)).attr('aria-hidden', 'true')),
+          // A notrecode child that still works can be stopped here; a CLI's own subagent belongs to its CLI.
+          row.state === 'running' &&
+            row.source === 'notrecode' &&
+            h.button
+              .attr('type', 'button')
+              .class(styles.open)
+              .attr('data-part', 'stop')
+              .disabled(model.stopping.includes(row.id))
+              .on('click', TurnSubagentsMessage.PressedStop({ id: row.id }))
+              .children('Stop subagent'),
+        ),
     )
 })
 
@@ -803,7 +801,7 @@ const rowView = Def.fragment((h, model: Model, row: TurnChild): RowItem => {
               .attr('data-part', 'heading')
               .children(
                 h.span.class(classes(styles.name, truncate)).attr('data-part', 'name').children(row.name),
-                nested === null ? null : h.span.class(styles.nested).attr('data-part', 'nested').children(nested),
+                nested !== null && h.span.class(styles.nested).attr('data-part', 'nested').children(nested),
                 h.span.class(styles.outcome).attr('data-part', 'outcome').attr('data-state', row.state).children(outcome),
               ),
             modelView(h, row),
@@ -940,32 +938,30 @@ export const TurnSubagentsNoDeps = Def.make({
       .attr('data-turn-subagents', String(model.rows.length))
       .attr('data-turn-subagents-run', model.runId === '' ? undefined : model.runId)
       .children(
-        model.rows.length === 0
-          ? null
-          : h.button
-              .attr('type', 'button')
-              .class(styles.head)
-              .attr('data-part', 'summary')
-              .attr('aria-expanded', folded ? 'false' : 'true')
-              .attr('aria-controls', listId)
-              .attr('aria-label', TurnSubagentRows.summary(model.rows))
-              .on('click', TurnSubagentsMessage.Toggled())
-              .children(
-                h.span.class(iconMasks.chevronDown).attr('data-part', 'chevron').attr('aria-hidden', 'true'),
-                h.span
-                  .class(styles.total)
-                  .attr('data-part', 'count')
-                  .children(TextKit.plural({ count: turnOwn(model.rows).length, one: 'subagent' })),
-                h.span
-                  .class(classes(styles.counts, truncate))
-                  .children(...countsOf(model.rows).map(count => h.span.key(count.state).attr('data-state', count.state).children(count.text))),
-                // One row shows its own time: the header says it only for several.
-                turnOwn(model.rows).length < 2
-                  ? null
-                  : h.span.class(styles.elapsed).attr('data-part', 'elapsed').children(TurnSubagentRows.total(model.rows, model.now)),
-              ),
+        model.rows.length !== 0 &&
+          h.button
+            .attr('type', 'button')
+            .class(styles.head)
+            .attr('data-part', 'summary')
+            .attr('aria-expanded', folded ? 'false' : 'true')
+            .attr('aria-controls', listId)
+            .attr('aria-label', TurnSubagentRows.summary(model.rows))
+            .on('click', TurnSubagentsMessage.Toggled())
+            .children(
+              h.span.class(iconMasks.chevronDown).attr('data-part', 'chevron').attr('aria-hidden', 'true'),
+              h.span
+                .class(styles.total)
+                .attr('data-part', 'count')
+                .children(TextKit.plural({ count: turnOwn(model.rows).length, one: 'subagent' })),
+              h.span
+                .class(classes(styles.counts, truncate))
+                .children(...countsOf(model.rows).map(count => h.span.key(count.state).attr('data-state', count.state).children(count.text))),
+              // One row shows its own time: the header says it only for several.
+              !(turnOwn(model.rows).length < 2) &&
+                h.span.class(styles.elapsed).attr('data-part', 'elapsed').children(TurnSubagentRows.total(model.rows, model.now)),
+            ),
         folded ? h.ul.attr('id', listId).attr('hidden', '') : listView(h, model, listId),
-        model.error === '' ? null : h.p.class(inlineError).attr('role', 'alert').children(model.error),
+        model.error !== '' && h.p.class(inlineError).attr('role', 'alert').children(model.error),
       )
   },
 })

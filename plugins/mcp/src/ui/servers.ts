@@ -791,9 +791,9 @@ const header = McpServersDef.fragment((h, model: McpServersModel, title: string)
         .class(styles.heading)
         .children(
           h.h2.class(styles.title).attr('id', 'mcp-servers-title').children(title),
-          model.screen === 'list' && !model.loading ? h.span.class(classes(styles.facts, truncate)).children(ServerModel.summary(model.servers)) : null,
+          model.screen === 'list' && !model.loading && h.span.class(classes(styles.facts, truncate)).children(ServerModel.summary(model.servers)),
         ),
-      model.anchor === '' ? null : ghostIcon(h, { label: 'Close', icon: 'close', press: McpServersMessage.Dismissed() }),
+      model.anchor !== '' && ghostIcon(h, { label: 'Close', icon: 'close', press: McpServersMessage.Dismissed() }),
     ),
 )
 

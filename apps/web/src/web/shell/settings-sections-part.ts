@@ -589,54 +589,51 @@ const view = <M, R>(h: Html.H<M>, model: SettingsSectionsModel, inputs: Settings
     .class(styles.host)
     .attr('data-pushed', String(inputs.phone && model.pushed))
     .children(
-      listedPhone ? tools(h, model, inputs.wrap) : null,
+      listedPhone && tools(h, model, inputs.wrap),
       // The plugins' sections join the list once their UI loaded: drawn before, the list's rows moved as they arrived.
-      !inputs.listReady
-        ? null
-        : SettingsSectionsChild(h, {
-            // One list per Settings panel: two instances of one key are two children at one path.
-            key: `settings-sections:${inputs.panel}`,
-            onEmit: event => {
-              switch (event._tag) {
-                case 'ChoseOrigin':
-                  return inputs.wrap(SettingsSectionsMessage.ChoseOrigin({ origin: event.origin }))
-                case 'Focused':
-                  return inputs.wrap(SettingsSectionsMessage.Focused({ value: event.value }))
-                case 'Opened':
-                  return inputs.wrap(SettingsSectionsMessage.Opened({ value: event.value, push: event.push }))
-                case 'Back':
-                  return inputs.wrap(SettingsSectionsMessage.Back())
-                case 'Ran':
-                  return inputs.run(event.command)
-                case 'OpenedPanel': {
-                  // A row that opens a page opens that kind; a section kept in the sidebar opens on its own there.
-                  const own = event.kind === ''
-                  const to = event.docked ? { to: { _tag: 'Dock' as const, side: 'left' as const, index: inputs.rail.kept.length } } : {}
-                  return inputs.layout(
-                    LayoutMessage.OpenedPanel(
-                      own
-                        ? { kind: 'settings-section', params: { section: event.section }, title: event.title, ...to }
-                        : { kind: event.kind, params: {}, ...to },
-                    ),
-                  )
-                }
-                case 'ClosedPanel':
-                  return inputs.layout(LayoutMessage.ClosedTab({ panel: event.panel }))
-                case 'PressedSource':
-                  // The row starts the chunk's own gesture; a drop opens the section, or the page the row opens, there.
-                  return inputs.layout(
-                    LayoutMessage.PressedSource({
-                      source:
-                        event.kind === 'settings-section'
-                          ? { kind: event.kind, params: { section: event.section }, title: event.title }
-                          : { kind: event.kind, params: {}, title: event.title },
-                      x: event.x,
-                      y: event.y,
-                    }),
-                  )
+      !!inputs.listReady &&
+        SettingsSectionsChild(h, {
+          // One list per Settings panel: two instances of one key are two children at one path.
+          key: `settings-sections:${inputs.panel}`,
+          onEmit: event => {
+            switch (event._tag) {
+              case 'ChoseOrigin':
+                return inputs.wrap(SettingsSectionsMessage.ChoseOrigin({ origin: event.origin }))
+              case 'Focused':
+                return inputs.wrap(SettingsSectionsMessage.Focused({ value: event.value }))
+              case 'Opened':
+                return inputs.wrap(SettingsSectionsMessage.Opened({ value: event.value, push: event.push }))
+              case 'Back':
+                return inputs.wrap(SettingsSectionsMessage.Back())
+              case 'Ran':
+                return inputs.run(event.command)
+              case 'OpenedPanel': {
+                // A row that opens a page opens that kind; a section kept in the sidebar opens on its own there.
+                const own = event.kind === ''
+                const to = event.docked ? { to: { _tag: 'Dock' as const, side: 'left' as const, index: inputs.rail.kept.length } } : {}
+                return inputs.layout(
+                  LayoutMessage.OpenedPanel(
+                    own ? { kind: 'settings-section', params: { section: event.section }, title: event.title, ...to } : { kind: event.kind, params: {}, ...to },
+                  ),
+                )
               }
-            },
-          }),
+              case 'ClosedPanel':
+                return inputs.layout(LayoutMessage.ClosedTab({ panel: event.panel }))
+              case 'PressedSource':
+                // The row starts the chunk's own gesture; a drop opens the section, or the page the row opens, there.
+                return inputs.layout(
+                  LayoutMessage.PressedSource({
+                    source:
+                      event.kind === 'settings-section'
+                        ? { kind: event.kind, params: { section: event.section }, title: event.title }
+                        : { kind: event.kind, params: {}, title: event.title },
+                    x: event.x,
+                    y: event.y,
+                  }),
+                )
+            }
+          },
+        }),
     )
   // DSH's section head: the icon and the big title, the origin tag, one line under it, then the search and Modified.
   const head = (label: string, icon: string, origin: string | null, description: string) =>
@@ -647,14 +644,13 @@ const view = <M, R>(h: Html.H<M>, model: SettingsSectionsModel, inputs: Settings
         h.div.class(styles.titleRow).children(
           h.span.class(classes(icon, styles.headIcon)).attr('aria-hidden', 'true'),
           h.h2.class(styles.title).attr('id', 'settings-section-title').children(label),
-          origin === null
-            ? null
-            : h.span
-                .class(styles.origin)
-                .attr('data-settings-origin', origin)
-                .children(origin === 'harness' ? 'NOTREcode' : 'Plugin'),
+          origin !== null &&
+            h.span
+              .class(styles.origin)
+              .attr('data-settings-origin', origin)
+              .children(origin === 'harness' ? 'NOTREcode' : 'Plugin'),
         ),
-        description === '' ? null : h.p.class(styles.subtitle).attr('id', 'settings-section-description').children(description),
+        description !== '' && h.p.class(styles.subtitle).attr('id', 'settings-section-description').children(description),
         tools(h, model, inputs.wrap),
       )
   const panelBox = h.div.key('settings-section-panel').attr('id', 'settings-section-panel').attr('role', 'tabpanel').attr('tabindex', '-1').class(styles.panel)
@@ -718,7 +714,7 @@ const view = <M, R>(h: Html.H<M>, model: SettingsSectionsModel, inputs: Settings
               .children(
                 head(active.label, active.icon, active.group, active.description),
                 active.value.startsWith('config:') ? inputs.form({ plugin: active.plugin, query: '', modified: false }) : inputs.draw(active.value),
-                ownsForm ? inputs.form({ plugin: active.plugin, query: '', modified: false, omit: active.draws ?? [] }) : null,
+                ownsForm && inputs.form({ plugin: active.plugin, query: '', modified: false, omit: active.draws ?? [] }),
                 openRow(active),
               ),
           )

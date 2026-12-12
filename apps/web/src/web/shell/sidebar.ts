@@ -69,16 +69,15 @@ export const sidebarView = (
       ),
       h.div.class(shellStyles.menuList).children(
         // A phone user looks for threads and a new thread in the menu, not behind the top strip's Threads tab.
-        !viewer.guest()
-          ? ShellChrome.button(h, {
-              label: 'New thread',
-              icon: 'plus',
-              variant: 'ghost',
-              onClick: ShellMessage.PaletteRan({ action: { _tag: 'NewThread' } }),
-              id: 'drawer-new-thread',
-              className: shellStyles.settingsButton,
-            }).attr('data-drawer-row', 'new-thread')
-          : null,
+        !viewer.guest() &&
+          ShellChrome.button(h, {
+            label: 'New thread',
+            icon: 'plus',
+            variant: 'ghost',
+            onClick: ShellMessage.PaletteRan({ action: { _tag: 'NewThread' } }),
+            id: 'drawer-new-thread',
+            className: shellStyles.settingsButton,
+          }).attr('data-drawer-row', 'new-thread'),
         // A phone has no ⌘K and no sidebar head: the palette's way in is a menu row, as Linear's phone app keeps search in its menu.
         ShellChrome.button(h, {
           label: 'Command palette',

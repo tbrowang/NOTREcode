@@ -799,11 +799,10 @@ const rowActions = (h: Html.H<typeof PanelMessage.Type>, model: typeof PanelMode
   const verb = verbFor(item, Reasons.of(item))
   const open = model.expanded === item.id
   return h.div.class(styles.actions).children(
-    verb === undefined
-      ? null
-      : h.span
-          .class(styles.verbCell)
-          .children(verbButton(h, model, item, verb), h.span.attr('data-consequence', verb).class(styles.consequence).children(verbNotes[verb])),
+    verb !== undefined &&
+      h.span
+        .class(styles.verbCell)
+        .children(verbButton(h, model, item, verb), h.span.attr('data-consequence', verb).class(styles.consequence).children(verbNotes[verb])),
     Button(h, { props: { type: 'button' }, onPress: PanelMessage.ToggledExpand({ id: open ? '' : item.id }) })
       .attr('data-row-action', 'expand')
       .attr('aria-label', `${open ? 'Hide' : 'Show'} what ${item.title} holds`)
@@ -861,7 +860,7 @@ const fileRows = (h: Html.H<typeof PanelMessage.Type>, model: typeof PanelModel.
   const sized = files.some(file => file.sizeBytes !== null)
   return h.div.class(styles.block).children(
     h.h4.class(styles.blockTitle).children(`${TextKit.plural({ count: files.length, one: 'ignored file' })} a removal would delete`),
-    h.div.class(classes(styles.item, styles.itemHead)).children(h.span.children('Path'), sized ? h.span.children('Size') : null, h.span.children('Flag')),
+    h.div.class(classes(styles.item, styles.itemHead)).children(h.span.children('Path'), sized && h.span.children('Size'), h.span.children('Flag')),
     ...shown.map(file =>
       h.div
         .key(file.path)
@@ -870,16 +869,15 @@ const fileRows = (h: Html.H<typeof PanelMessage.Type>, model: typeof PanelModel.
         .class(styles.item)
         .children(
           h.span.class(classes(styles.subject, styles.mono)).attr('data-tip', file.path).children(file.path),
-          sized ? h.span.class(styles.muted).children(bytes(file.sizeBytes)) : null,
+          sized && h.span.class(styles.muted).children(bytes(file.sizeBytes)),
           h.span.class(file.looksSecret ? styles.secret : styles.muted).children(file.looksSecret ? 'looks secret' : ''),
         ),
     ),
-    files.length <= filesShown
-      ? null
-      : Button(h, { props: { type: 'button' }, onPress: PanelMessage.ShowedAllFiles({ id: all ? '' : id }) })
-          .attr('data-files-toggle', all ? 'fewer' : 'all')
-          .class(classes(buttonClasses.ghostSm, phoneTargets, styles.filesToggle))
-          .children(all ? 'Show fewer' : `Show all ${String(files.length)}`),
+    !(files.length <= filesShown) &&
+      Button(h, { props: { type: 'button' }, onPress: PanelMessage.ShowedAllFiles({ id: all ? '' : id }) })
+        .attr('data-files-toggle', all ? 'fewer' : 'all')
+        .class(classes(buttonClasses.ghostSm, phoneTargets, styles.filesToggle))
+        .children(all ? 'Show fewer' : `Show all ${String(files.length)}`),
   )
 }
 
@@ -897,9 +895,8 @@ const detailView = (h: Html.H<typeof PanelMessage.Type>, model: typeof PanelMode
     .class(styles.detail)
     .children(
       // Why Remove waits, first: under a long file list it scrolled out of view the moment the list arrived.
-      (item.blockers ?? []).length === 0
-        ? null
-        : h.div.children(...(item.blockers ?? []).map((blocker, index) => h.p.key(String(index)).class(styles.note).children(blocker.message))),
+      (item.blockers ?? []).length !== 0 &&
+        h.div.children(...(item.blockers ?? []).map((blocker, index) => h.p.key(String(index)).class(styles.note).children(blocker.message))),
       detail === undefined || detail === null || detail.error !== null
         ? detailBody(h, model, detail)
         : [
@@ -907,19 +904,18 @@ const detailView = (h: Html.H<typeof PanelMessage.Type>, model: typeof PanelMode
             detail.files.length === 0 ? null : fileRows(h, model, item.id, detail.files),
             detail.commits.length === 0 && detail.files.length === 0 ? h.p.class(styles.note).children('Nothing in it that is not kept elsewhere.') : null,
           ],
-      others.length === 0
-        ? null
-        : h.div.class(styles.more).children(
-            ...others.map(verb =>
-              Button(h, { props: { type: 'button', disabled: model.busy }, onPress: PanelMessage.AskedFor({ action: verb, ids: [item.id] }) })
-                .key(verb)
-                .attr('data-row-action', verb)
-                .attr('data-tip', verbConsequences[verb])
-                .class(classes(verb === 'remove' ? buttonClasses.dangerGhost : buttonClasses.ghostSm, phoneTargets))
-                .children(verbLabels[verb]),
-            ),
-            h.span.class(styles.muted).children(others.map(verb => verbConsequences[verb]).join(' · ')),
+      others.length !== 0 &&
+        h.div.class(styles.more).children(
+          ...others.map(verb =>
+            Button(h, { props: { type: 'button', disabled: model.busy }, onPress: PanelMessage.AskedFor({ action: verb, ids: [item.id] }) })
+              .key(verb)
+              .attr('data-row-action', verb)
+              .attr('data-tip', verbConsequences[verb])
+              .class(classes(verb === 'remove' ? buttonClasses.dangerGhost : buttonClasses.ghostSm, phoneTargets))
+              .children(verbLabels[verb]),
           ),
+          h.span.class(styles.muted).children(others.map(verb => verbConsequences[verb]).join(' · ')),
+        ),
     )
 }
 
@@ -964,14 +960,13 @@ const rowView = (h: Html.H<typeof PanelMessage.Type>, model: typeof PanelModel.T
                   .children('▸'),
                 h.span.class(styles.chipText).children(item.title),
               ),
-            item.path === null || item.path === undefined
-              ? null
-              : Button(h, { props: { type: 'button' }, onPress: PanelMessage.Copied({ text: item.path }) })
-                  .attr('data-row-action', 'copy-name')
-                  .attr('aria-label', `Copy the path of ${item.title}`)
-                  .attr('data-tip', 'Copy path')
-                  .class(classes(buttonClasses.iconSm, styles.copyIcon))
-                  .children(h.span.attr('aria-hidden', 'true').class(iconMasks.copy)),
+            !(item.path === null || item.path === undefined) &&
+              Button(h, { props: { type: 'button' }, onPress: PanelMessage.Copied({ text: item.path }) })
+                .attr('data-row-action', 'copy-name')
+                .attr('aria-label', `Copy the path of ${item.title}`)
+                .attr('data-tip', 'Copy path')
+                .class(classes(buttonClasses.iconSm, styles.copyIcon))
+                .children(h.span.attr('aria-hidden', 'true').class(iconMasks.copy)),
           ),
           h.span
             .class(styles.where)
@@ -998,12 +993,11 @@ const rowView = (h: Html.H<typeof PanelMessage.Type>, model: typeof PanelModel.T
             .class(classes(styles.size, hasSize ? false : styles.unknown))
             .children(
               hasSize ? bytes(item.sizeBytes) : 'not measured',
-              hasSize
-                ? h.span
-                    .attr('aria-hidden', 'true')
-                    .class(styles.track)
-                    .children(h.span.class(styles.fill).style({ width: `${String(share)}%` }))
-                : null,
+              hasSize &&
+                h.span
+                  .attr('aria-hidden', 'true')
+                  .class(styles.track)
+                  .children(h.span.class(styles.fill).style({ width: `${String(share)}%` })),
             ),
         ),
         rowActions(h, model, item),
@@ -1075,15 +1069,13 @@ const receiptRowView = (h: Html.H<typeof PanelMessage.Type>, row: ReceiptRow) =>
         .class(styles.receiptName)
         .children(
           h.span.class(styles.clip).children(row.title),
-          row.ids.length === 1
-            ? null
-            : [
-                ' ',
-                h.span
-                  .attr('data-receipt-repeated', String(row.ids.length))
-                  .class(panelClasses.chip)
-                  .children(`×${String(row.ids.length)}`),
-              ],
+          row.ids.length !== 1 && [
+            ' ',
+            h.span
+              .attr('data-receipt-repeated', String(row.ids.length))
+              .class(panelClasses.chip)
+              .children(`×${String(row.ids.length)}`),
+          ],
         ),
       holds === '' ? h.span.class(styles.muted) : h.span.attr('data-receipt-holds', '').class(styles.muted).children(holds),
       freed === ''
@@ -1212,15 +1204,14 @@ const sectionView = (h: Html.H<typeof PanelMessage.Type>, model: typeof PanelMod
       h.div.class(styles.sectionHead).children(
         h.h3.class(styles.sectionTitle).children(group.label),
         h.span.class(styles.sectionMeta).children(`${String(group.items.length)}${total === null ? '' : ` · ${bytes(total)}`}`),
-        group.items.length < 2
-          ? null
-          : h.span.class(styles.sectionAction).children(
-              Button(h, { props: { type: 'button' }, onPress: PanelMessage.SelectGroup({ ids: group.items.map(item => item.id) }) })
-                .attr('data-group-header', group.key)
-                .attr('aria-label', `Select all ${String(group.items.length)} in ${group.label}`)
-                .class(classes(buttonClasses.ghostSm, phoneTargets))
-                .children('Select all'),
-            ),
+        !(group.items.length < 2) &&
+          h.span.class(styles.sectionAction).children(
+            Button(h, { props: { type: 'button' }, onPress: PanelMessage.SelectGroup({ ids: group.items.map(item => item.id) }) })
+              .attr('data-group-header', group.key)
+              .attr('aria-label', `Select all ${String(group.items.length)} in ${group.label}`)
+              .class(classes(buttonClasses.ghostSm, phoneTargets))
+              .children('Select all'),
+          ),
       ),
       h.div
         .class(styles.card)
@@ -1228,18 +1219,18 @@ const sectionView = (h: Html.H<typeof PanelMessage.Type>, model: typeof PanelMod
         .attr('aria-label', group.label)
         .children(
           ...group.items.flatMap(item => rowView(h, model, item, largest)),
-          safe && group.items.length > 1
-            ? h.div.class(styles.foot).children(
-                Button(h, {
-                  props: { type: 'button', disabled: model.busy },
-                  onPress: PanelMessage.AskedFor({ action: 'remove', ids: group.items.map(item => item.id) }),
-                })
-                  .attr('data-bulk-action', 'remove-safe')
-                  .attr('data-tip', verbConsequences.remove)
-                  .class(classes(buttonClasses.dangerGhost, phoneTargets))
-                  .children(`Remove all ${String(group.items.length)}${total === null ? '' : ` · ${bytes(total)}`}…`),
-              )
-            : null,
+          safe &&
+            group.items.length > 1 &&
+            h.div.class(styles.foot).children(
+              Button(h, {
+                props: { type: 'button', disabled: model.busy },
+                onPress: PanelMessage.AskedFor({ action: 'remove', ids: group.items.map(item => item.id) }),
+              })
+                .attr('data-bulk-action', 'remove-safe')
+                .attr('data-tip', verbConsequences.remove)
+                .class(classes(buttonClasses.dangerGhost, phoneTargets))
+                .children(`Remove all ${String(group.items.length)}${total === null ? '' : ` · ${bytes(total)}`}…`),
+            ),
         ),
     )
 }

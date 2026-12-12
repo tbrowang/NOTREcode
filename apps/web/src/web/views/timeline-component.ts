@@ -1927,7 +1927,7 @@ export const Timeline = TimelineDef.make({
                         .find(line => line.trim() !== '')
                         ?.trim() ?? '',
                     ),
-                    quote.comment === '' ? null : h.span.class(styles.quoteComment).children(quote.comment),
+                    quote.comment !== '' && h.span.class(styles.quoteComment).children(quote.comment),
                   ),
               )
             return h.li.key(`${number}:${quote.text}`).children(
@@ -1940,7 +1940,7 @@ export const Timeline = TimelineDef.make({
                 .children(
                   h.span.class(styles.quoteMark).attr('aria-hidden', 'true').children('“'),
                   h.span.class(styles.quoteText).attr('data-part', 'message-quote-text').children(quote.text),
-                  quote.comment === '' ? null : h.span.class(styles.quoteComment).children(quote.comment),
+                  quote.comment !== '' && h.span.class(styles.quoteComment).children(quote.comment),
                 ),
             )
           }),

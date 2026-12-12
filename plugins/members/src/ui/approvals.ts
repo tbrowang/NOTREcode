@@ -145,10 +145,9 @@ export const approvalsComponent = Html.component({ name: 'ThreadApprovals', mode
       .class(classes(panelClasses.pageLane, phoneTargets))
       .children(
         PanelParts.header(h, header),
-        model.error === '' ? null : h.p.attr('role', 'alert').class(panelClasses.error).children(model.error),
-        access === null || chosen === undefined
-          ? null
-          : !access.rights.includes('manage')
+        model.error !== '' && h.p.attr('role', 'alert').class(panelClasses.error).children(model.error),
+        !(access === null || chosen === undefined) &&
+          (!access.rights.includes('manage')
             ? h.p.class(panelClasses.note).children(`${chosen.label}: ${chosen.hint} Only someone who manages the thread changes it.`)
             : h.div
                 .attr('role', 'group')
@@ -166,7 +165,7 @@ export const approvalsComponent = Html.component({ name: 'ThreadApprovals', mode
                       .on('click', ApprovalsMessage.Picked({ policy: choice.policy }))
                       .children(h.span.class(styles.label).children(choice.label), h.span.class(styles.hint).children(choice.hint)),
                   ),
-                ),
+                )),
       )
   },
 })

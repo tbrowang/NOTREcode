@@ -210,7 +210,7 @@ export const FollowFrame = FollowFrameDef.make({
         // Dropped, the tag is where the pointer let it go, as a fraction of the window: the frame is the whole window.
         .dropTarget({ accepts: [followTagDrag], dropEffect: 'move' })
         .on('drop', ({ x, y, width, height }) => FollowFrameMessage.Moved({ x: width === 0 ? spot.x : x / width, y: height === 0 ? spot.y : y / height }))
-        .children(h.props.folded ? null : tagView(h, model, tone, spot, h.props.name))
+        .children(!h.props.folded && tagView(h, model, tone, spot, h.props.name))
     )
   },
 })

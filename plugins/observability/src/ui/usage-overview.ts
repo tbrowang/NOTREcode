@@ -439,7 +439,7 @@ const topThreadsCard = (h: Html.H<UsageMsg>, model: UsageModel, dashboard: Usage
                   .on('click', UsageMessage.OpenedThread({ threadId: thread.thread, title }))
                   .children(
                     h.span.class(styles.threadTitle).children(title),
-                    thread.project === null ? null : h.span.class(styles.threadMeta).children(UsageParts.nameOf('project', thread.project)),
+                    thread.project !== null && h.span.class(styles.threadMeta).children(UsageParts.nameOf('project', thread.project)),
                   ),
                 h.span
                   .class(UsageParts.partStyles.number, UsageParts.partStyles.muted)

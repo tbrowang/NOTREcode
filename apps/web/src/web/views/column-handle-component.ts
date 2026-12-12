@@ -235,22 +235,21 @@ export const DocumentColumn = DocumentColumnDef.make({
       .attr('data-part', 'document-column-handle-host')
       .onMount(DocumentColumnMount({ width }))
       .children(
-        active
-          ? ColumnHandle(h, {
-              props: {
-                id: `document-column-handle-${h.props.panel}`,
-                width,
-                min: DocumentWidth.min,
-                max: DocumentWidth.max,
-                scope: '[data-wb-body]',
-                track: '[data-document-column-track]',
-                anchor: 'centre',
-                label: 'Panel width',
-                tip: 'Drag to widen or narrow this panel; double-click to reset it',
-              },
-              onEmit: event => DocumentColumnMessage.Resized({ width: event.width }),
-            })
-          : null,
+        active &&
+          ColumnHandle(h, {
+            props: {
+              id: `document-column-handle-${h.props.panel}`,
+              width,
+              min: DocumentWidth.min,
+              max: DocumentWidth.max,
+              scope: '[data-wb-body]',
+              track: '[data-document-column-track]',
+              anchor: 'centre',
+              label: 'Panel width',
+              tip: 'Drag to widen or narrow this panel; double-click to reset it',
+            },
+            onEmit: event => DocumentColumnMessage.Resized({ width: event.width }),
+          }),
       )
   },
 })

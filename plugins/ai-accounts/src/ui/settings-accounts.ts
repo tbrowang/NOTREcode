@@ -437,25 +437,23 @@ export const AccountsNoDeps = AccountsDef.make({
                 .class(styles.windows)
                 .children(
                   ...windows.map(window => QuotaWindowView.row(h, { window, now: model.now })),
-                  view.quota?.reason == null ? null : h.p.class(styles.note).children(view.quota.reason),
+                  view.quota?.reason != null && h.p.class(styles.note).children(view.quota.reason),
                 ),
-          view.quota?.exhausted === true
-            ? h.p
-                .attr('id', id(`exhausted-${account.id}`))
-                .attr('data-state', 'exhausted')
-                .class(styles.note)
-                .children(exhaustedText(view.quota.exhaustedUntil))
-            : null,
-          checked === null || checked === '' ? null : h.p.class(styles.note).children(checked),
-          prose === '' ? null : h.p.class(styles.note).children(prose),
-          line === '' ? null : h.pre.class(styles.shell).children(h.code.attr('id', id(`login-${account.id}`)).children(line)),
+          view.quota?.exhausted === true &&
+            h.p
+              .attr('id', id(`exhausted-${account.id}`))
+              .attr('data-state', 'exhausted')
+              .class(styles.note)
+              .children(exhaustedText(view.quota.exhaustedUntil)),
+          !(checked === null || checked === '') && h.p.class(styles.note).children(checked),
+          prose !== '' && h.p.class(styles.note).children(prose),
+          line !== '' && h.pre.class(styles.shell).children(h.code.attr('id', id(`login-${account.id}`)).children(line)),
           h.div.class(styles.actions).children(
-            line === ''
-              ? null
-              : Button(h, { props: { type: 'button', disabled: model.busy }, onPress: AccountsMessage.ClickedCopy({ account: account.id, shell: line }) })
-                  .attr('id', id(`copy-${account.id}`))
-                  .class(buttonClasses.secondarySm)
-                  .children(model.copied === account.id ? 'Copied' : 'Copy'),
+            line !== '' &&
+              Button(h, { props: { type: 'button', disabled: model.busy }, onPress: AccountsMessage.ClickedCopy({ account: account.id, shell: line }) })
+                .attr('id', id(`copy-${account.id}`))
+                .class(buttonClasses.secondarySm)
+                .children(model.copied === account.id ? 'Copied' : 'Copy'),
             Button(h, { props: { type: 'button', disabled: model.busy }, onPress: AccountsMessage.ClickedCheck({ account: account.id }) })
               .attr('id', id(`check-${account.id}`))
               .class(buttonClasses.secondarySm)
@@ -521,49 +519,46 @@ export const AccountsNoDeps = AccountsDef.make({
       .attr('id', scope)
       .class(settingsPanel)
       .children(
-        scope !== 'accounts' || empty
-          ? null
-          : h.div.class(styles.toolbar).children(
-              Button(h, { props: { type: 'button' }, onPress: AccountsMessage.ClickedOpenPanel() })
-                .attr('id', id('open-panel'))
-                .class(buttonClasses.secondarySm)
-                .children('Open AI accounts'),
-            ),
-        found.length === 0
-          ? null
-          : h.div
-              .attr('id', id('found'))
-              .class(styles.group)
-              .children(
-                h.h3.class(styles.groupName).children('Found on this machine'),
-                h.ul.class(styles.cards).children(...found.map(foundRow)),
-                staying.length === 0
-                  ? null
-                  : h.details.children(
-                      h.summary.class(styles.note).children(`${staying.length} can’t be imported`),
-                      h.ul.class(styles.cards).children(
-                        ...staying.map(row =>
-                          h.li
-                            .key(row.sourceId)
-                            .attr('data-dsh-row', row.sourceId)
-                            .class(styles.staying)
-                            .children(
-                              h.span
-                                .class(styles.foundName)
-                                .children(row.displayName ?? AccountNames.fromId({ kind: row.kind ?? 'api', id: row.sourceId, provider: row.sourceKind })),
-                              h.span.class(styles.meta).children(row.reason ?? ''),
-                              row.hint === null ? null : h.span.class(styles.meta).children(row.hint),
-                            ),
+        !(scope !== 'accounts' || empty) &&
+          h.div.class(styles.toolbar).children(
+            Button(h, { props: { type: 'button' }, onPress: AccountsMessage.ClickedOpenPanel() })
+              .attr('id', id('open-panel'))
+              .class(buttonClasses.secondarySm)
+              .children('Open AI accounts'),
+          ),
+        found.length !== 0 &&
+          h.div
+            .attr('id', id('found'))
+            .class(styles.group)
+            .children(
+              h.h3.class(styles.groupName).children('Found on this machine'),
+              h.ul.class(styles.cards).children(...found.map(foundRow)),
+              staying.length !== 0 &&
+                h.details.children(
+                  h.summary.class(styles.note).children(`${staying.length} can’t be imported`),
+                  h.ul.class(styles.cards).children(
+                    ...staying.map(row =>
+                      h.li
+                        .key(row.sourceId)
+                        .attr('data-dsh-row', row.sourceId)
+                        .class(styles.staying)
+                        .children(
+                          h.span
+                            .class(styles.foundName)
+                            .children(row.displayName ?? AccountNames.fromId({ kind: row.kind ?? 'api', id: row.sourceId, provider: row.sourceKind })),
+                          h.span.class(styles.meta).children(row.reason ?? ''),
+                          row.hint !== null && h.span.class(styles.meta).children(row.hint),
                         ),
-                      ),
                     ),
-                h.div.class(styles.actions).children(
-                  Button(h, { props: { type: 'button', disabled: model.busy || ticked.length === 0 }, onPress: AccountsMessage.ClickedAddFound() })
-                    .attr('id', id('add-found'))
-                    .class(buttonClasses.primarySm)
-                    .children(model.busy ? 'Adding…' : ticked.length === 1 ? 'Add 1 account' : `Add ${ticked.length} accounts`),
+                  ),
                 ),
+              h.div.class(styles.actions).children(
+                Button(h, { props: { type: 'button', disabled: model.busy || ticked.length === 0 }, onPress: AccountsMessage.ClickedAddFound() })
+                  .attr('id', id('add-found'))
+                  .class(buttonClasses.primarySm)
+                  .children(model.busy ? 'Adding…' : ticked.length === 1 ? 'Add 1 account' : `Add ${ticked.length} accounts`),
               ),
+            ),
         ...groups.map(([provider, views]) =>
           h.div
             .key(`group-${provider}`)
@@ -574,14 +569,13 @@ export const AccountsNoDeps = AccountsDef.make({
               h.ul.class(styles.cards).children(...views.flatMap(accountCard)),
             ),
         ),
-        empty ? h.p.attr('id', id('empty')).class(styles.note).children('No AI account yet: add the CLI login you already use, or an API key.') : null,
-        model.adding
-          ? AddAccountChild(h, {
-              key: 'add-account',
-              props: { scope: id('add-account') },
-              onEmit: event => AccountsMessage.ClosedAddAccount({ added: event.added }),
-            })
-          : null,
+        empty && h.p.attr('id', id('empty')).class(styles.note).children('No AI account yet: add the CLI login you already use, or an API key.'),
+        model.adding &&
+          AddAccountChild(h, {
+            key: 'add-account',
+            props: { scope: id('add-account') },
+            onEmit: event => AccountsMessage.ClosedAddAccount({ added: event.added }),
+          }),
         h.div.class(styles.actions).children(
           Button(h, { props: { type: 'button', disabled: model.busy }, onPress: AccountsMessage.ClickedAddPanel() })
             .attr('id', id('add'))

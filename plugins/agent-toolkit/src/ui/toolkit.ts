@@ -821,8 +821,7 @@ const offerControl = ToolkitDef.fragment((h, model: ToolkitModel) => {
 
 const body = ToolkitDef.fragment((h, model: ToolkitModel) => {
   const report = model.report
-  if (report === null)
-    return model.error === '' ? PanelParts.loading(h, { label: 'Reading what the agent can use…', rows: 6, marker: 'data-toolkit-loading' }) : null
+  if (report === null) return model.error === '' && PanelParts.loading(h, { label: 'Reading what the agent can use…', rows: 6, marker: 'data-toolkit-loading' })
   return [
     ToolkitFilter.shows(model.tab, 'tools') ? toolsSection(h, model, report) : null,
     ToolkitFilter.shows(model.tab, 'plugins') ? pluginsSection(h, model, report) : null,
@@ -907,20 +906,19 @@ export const ToolkitNoDeps = ToolkitDef.make({
               offerControl(h, model),
             ),
           ),
-        model.error === ''
-          ? null
-          : h.div
-              .attr('data-toolkit-error', '')
-              .class(panelClasses.section)
-              .children(
-                PanelParts.error(h, { message: model.error }),
-                h.div.children(
-                  Button(h, { props: { type: 'button' }, onPress: ToolkitMessage.ClickedRefresh() })
-                    .attr('data-toolkit-retry', '')
-                    .class(buttonClasses.secondarySm)
-                    .children('Retry'),
-                ),
+        model.error !== '' &&
+          h.div
+            .attr('data-toolkit-error', '')
+            .class(panelClasses.section)
+            .children(
+              PanelParts.error(h, { message: model.error }),
+              h.div.children(
+                Button(h, { props: { type: 'button' }, onPress: ToolkitMessage.ClickedRefresh() })
+                  .attr('data-toolkit-retry', '')
+                  .class(buttonClasses.secondarySm)
+                  .children('Retry'),
               ),
+            ),
         body(h, model),
       ),
 })

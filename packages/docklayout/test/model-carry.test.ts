@@ -43,7 +43,7 @@ const picker = (build: string): Body<IslandParams> => ({
         h.span.attr('data-build', build).children(build),
         h.button.attr('data-toggle', '').on('click', PickerMessage.Toggled()).children('Menu'),
         h.button.attr('data-save', '').on('click', PickerMessage.Saving()).children('Save'),
-        model.open ? h.div.attr('data-popover', '').children('Popover') : null,
+        model.open && h.div.attr('data-popover', '').children('Popover'),
         h.input
           .attr('data-text', '')
           .value(model.text)

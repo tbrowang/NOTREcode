@@ -1302,7 +1302,7 @@ const view = <M, RS = never>(h: Html.H<M>, model: ThreadPanelModel, inputs: Thre
       .on('dragleave', () => inputs.wrap(ThreadPanelMessage.DragLeft()))
       .on('drop', ({ files }) => inputs.wrap(ThreadPanelMessage.DroppedFiles({ files })))
       .children(
-        model.dropping ? dropMask(h, dropRefusal(model)) : null,
+        model.dropping && dropMask(h, dropRefusal(model)),
         headerView(h, model, inputs),
         // Keyed: the drop mask coming and going before it must not remount the conversation (and the draft) under it.
         h.div
@@ -1362,13 +1362,12 @@ const view = <M, RS = never>(h: Html.H<M>, model: ThreadPanelModel, inputs: Thre
                                           }),
                                           // One running line (subagents round 4): what else the turn keeps at work sits on the Working
                                           // row's line, keyed by the turn so a new turn's items read their own.
-                                          working(model.threadView)
-                                            ? h.div
-                                                .key(`working:${model.threadView.runId}`)
-                                                .class(styles.liveLine)
-                                                .attr('data-part', 'working-items')
-                                                .children(inputs.region(ThreadRegions.composerWorking, {}))
-                                            : null,
+                                          working(model.threadView) &&
+                                            h.div
+                                              .key(`working:${model.threadView.runId}`)
+                                              .class(styles.liveLine)
+                                              .attr('data-part', 'working-items')
+                                              .children(inputs.region(ThreadRegions.composerWorking, {})),
                                         ),
                                 'core:reminders': () =>
                                   model.threadView.threadId === '' || !ThreadAccess.may(model.threadView.rights, 'queue')
@@ -1413,17 +1412,16 @@ const view = <M, RS = never>(h: Html.H<M>, model: ThreadPanelModel, inputs: Thre
                           h.span
                             .class(styles.host)
                             .children(
-                              isFollowing(model.reading)
-                                ? null
-                                : h.button
-                                    .attr('type', 'button')
-                                    .attr('id', scopedId('to-bottom'))
-                                    .class(classes(styles.toBottom, phoneTargets))
-                                    .attr('aria-label', 'Back to the newest message')
-                                    .attr('data-tip', 'Back to the newest message')
-                                    .attr('data-tip-side', 'left')
-                                    .on('click', inputs.wrap(ThreadPanelMessage.PressedBottom()))
-                                    .children(h.span.class(iconMasks.arrowDown).attr('aria-hidden', 'true')),
+                              !isFollowing(model.reading) &&
+                                h.button
+                                  .attr('type', 'button')
+                                  .attr('id', scopedId('to-bottom'))
+                                  .class(classes(styles.toBottom, phoneTargets))
+                                  .attr('aria-label', 'Back to the newest message')
+                                  .attr('data-tip', 'Back to the newest message')
+                                  .attr('data-tip-side', 'left')
+                                  .on('click', inputs.wrap(ThreadPanelMessage.PressedBottom()))
+                                  .children(h.span.class(iconMasks.arrowDown).attr('aria-hidden', 'true')),
                             ),
                           inputs.region(ThreadRegions.composer, {
                             'core:notices': () =>
@@ -1508,24 +1506,23 @@ const view = <M, RS = never>(h: Html.H<M>, model: ThreadPanelModel, inputs: Thre
                                         ),
                                     ),
                           }),
-                          model.threadView.threadId !== '' && model.threadView.answerWait
-                            ? h.div
-                                .class(classes(styles.contextStrip, styles.stripBelow))
-                                .attr('data-part', 'context-strip-below')
-                                .children(inputs.context('strip'))
-                            : null,
-                          model.threadView.threadId === ''
-                            ? h.div
-                                .class(styles.startBar)
-                                .attr('data-part', 'start-bar-row')
-                                .children(
-                                  inputs.region(ThreadRegions.start, {
-                                    // A tight pane folds it into the composer's ⋯, as it folds an open thread's chip.
-                                    'core:project': () => folderChip(h, model, { panel: inputs.panel, seat: styles.folderSeat, toThreadView }),
-                                    'core:where': () => startBar(h, model, inputs.panel, toThreadView),
-                                  }),
-                                )
-                            : null,
+                          model.threadView.threadId !== '' &&
+                            model.threadView.answerWait &&
+                            h.div
+                              .class(classes(styles.contextStrip, styles.stripBelow))
+                              .attr('data-part', 'context-strip-below')
+                              .children(inputs.context('strip')),
+                          model.threadView.threadId === '' &&
+                            h.div
+                              .class(styles.startBar)
+                              .attr('data-part', 'start-bar-row')
+                              .children(
+                                inputs.region(ThreadRegions.start, {
+                                  // A tight pane folds it into the composer's ⋯, as it folds an open thread's chip.
+                                  'core:project': () => folderChip(h, model, { panel: inputs.panel, seat: styles.folderSeat, toThreadView }),
+                                  'core:where': () => startBar(h, model, inputs.panel, toThreadView),
+                                }),
+                              ),
                           // A new thread has nothing to meter yet: its region draws, its line takes no room until the thread exists.
                           model.threadView.threadId === ''
                             ? inputs.region(ThreadRegions.composerMeter, {}, itemEvent)
@@ -1666,16 +1663,16 @@ const folderChip = <M>(
         },
       }),
       // A newly paired computer could not open the chosen folder (the add-flow council, r37 #7): pick one there.
-      model.threadView.threadId === '' && model.threadView.folderMissing !== ''
-        ? h.button
-            .attr('type', 'button')
-            .attr('data-start-choose-folder', model.threadView.folderMissing)
-            .attr('data-tip', `${model.threadView.folderMissing} is not on ${model.threadView.start.host}`)
-            .attr('data-tip-side', 'top')
-            .class(classes(buttonClasses.ghostSm, styles.chooseFolder))
-            .on('click', toThreadView(ThreadViewMessage.PressedChooseFolder()))
-            .children(h.span.class(iconMasks.alert).attr('aria-hidden', 'true'), 'Choose folder')
-        : null,
+      model.threadView.threadId === '' &&
+        model.threadView.folderMissing !== '' &&
+        h.button
+          .attr('type', 'button')
+          .attr('data-start-choose-folder', model.threadView.folderMissing)
+          .attr('data-tip', `${model.threadView.folderMissing} is not on ${model.threadView.start.host}`)
+          .attr('data-tip-side', 'top')
+          .class(classes(buttonClasses.ghostSm, styles.chooseFolder))
+          .on('click', toThreadView(ThreadViewMessage.PressedChooseFolder()))
+          .children(h.span.class(iconMasks.alert).attr('aria-hidden', 'true'), 'Choose folder'),
     )
 
 /** Where the new thread works and the machine it runs on, read again for every folder and host (`start-bar-component.ts`). */

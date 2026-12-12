@@ -496,14 +496,14 @@ const spendLine = (status: BudgetStatus) =>
     .join(' · ')
 
 /** Remove, for a budget this page stored: one quiet button at the row's end, never on a budget the config file holds. */
-const removeButton = BudgetsDef.fragment((h, model: BudgetsModel, id: string, entry: BudgetEntry | undefined) =>
-  entry?.source === 'stored'
-    ? Button(h, { props: { type: 'button', disabled: model.busy }, onPress: BudgetsMessage.Removed({ id }) })
-        .attr('id', `remove-${id}`)
-        .attr('aria-label', `Remove budget ${id}`)
-        .class(classes(buttonClasses.ghostSm, styles.tap))
-        .children('Remove')
-    : null,
+const removeButton = BudgetsDef.fragment(
+  (h, model: BudgetsModel, id: string, entry: BudgetEntry | undefined) =>
+    entry?.source === 'stored' &&
+    Button(h, { props: { type: 'button', disabled: model.busy }, onPress: BudgetsMessage.Removed({ id }) })
+      .attr('id', `remove-${id}`)
+      .attr('aria-label', `Remove budget ${id}`)
+      .class(classes(buttonClasses.ghostSm, styles.tap))
+      .children('Remove'),
 )
 
 /** One budget, GitHub's row: what it counts over what window and for whom, its id, the spend bar, the line under it. */
@@ -824,14 +824,13 @@ export const BudgetsNoDeps = BudgetsDef.make({
             .attr('id', 'budgets-summary')
             .class(panelClasses.note)
             .children(nothing ? '' : listSummary(model)),
-          model.adding || model.loading || (nothing && model.error === '')
-            ? null
-            : Button(h, { props: { type: 'button' }, onPress: BudgetsMessage.AddAsked() })
-                .attr('id', 'budgets-add')
-                .class(classes(buttonClasses.primarySm, styles.tap, styles.end))
-                .children('New budget'),
+          !(model.adding || model.loading || (nothing && model.error === '')) &&
+            Button(h, { props: { type: 'button' }, onPress: BudgetsMessage.AddAsked() })
+              .attr('id', 'budgets-add')
+              .class(classes(buttonClasses.primarySm, styles.tap, styles.end))
+              .children('New budget'),
         ),
-        model.adding ? budgetForm(h, model) : null,
+        model.adding && budgetForm(h, model),
         model.error === '' ? h.p.attr('id', 'budgets-error') : PanelParts.error(h, { id: 'budgets-error', message: model.error }),
         model.loading
           ? PanelParts.loading(h, { label: 'Reading the budgets', rows: 2, marker: 'data-budgets-loading' })

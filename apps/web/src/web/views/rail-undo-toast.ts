@@ -44,6 +44,6 @@ export const RailUndo = RailUndoDef.make({
           .class(toastClasses.message)
           .children(h.props.last === null ? `${h.props.title} removed from the strip` : `${h.props.last === 'left' ? 'Left' : 'Right'} side hidden`),
         h.button.attr('type', 'button').attr('data-rail-undo', '').class(buttonClasses.ghostSm).on('click', RailUndoMessage.PressedUndo()).children('Undo'),
-        h.props.last === null ? null : h.kbd.class(styles.key).attr('data-rail-undo-key', h.props.last).children(sideKey(h.props.last, isApple())),
+        h.props.last !== null && h.kbd.class(styles.key).attr('data-rail-undo-key', h.props.last).children(sideKey(h.props.last, isApple())),
       ),
 })

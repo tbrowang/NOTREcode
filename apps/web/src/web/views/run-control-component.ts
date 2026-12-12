@@ -448,22 +448,21 @@ export const RunControl = RunControlDef.make({
                       h.span.class(classes(iconMasks.alert, styles.failureGlyph)).attr('aria-hidden', 'true'),
                       parsed.detail === '' ? facts.reason : parsed.detail,
                     ),
-                  parsed.hint === '' ? null : h.p.attr('id', id('run-hint')).class(styles.waitDetail).children(parsed.hint),
-                  parsed.name === '' && parsed.byHand.length === 0
-                    ? null
-                    : h.details
-                        .class(styles.more)
-                        .attr('data-part', 'run-details')
-                        .children(
-                          h.summary.class(styles.moreToggle).children('Details'),
-                          ...parsed.byHand.map((command, index) =>
-                            h.code
-                              .attr('id', id(index === 0 ? 'run-by-hand' : `run-by-hand-${index}`))
-                              .class(styles.args)
-                              .children(command),
-                          ),
-                          h.p.attr('id', id('run-raw')).class(styles.waitDetail).children(facts.reason),
+                  parsed.hint !== '' && h.p.attr('id', id('run-hint')).class(styles.waitDetail).children(parsed.hint),
+                  !(parsed.name === '' && parsed.byHand.length === 0) &&
+                    h.details
+                      .class(styles.more)
+                      .attr('data-part', 'run-details')
+                      .children(
+                        h.summary.class(styles.moreToggle).children('Details'),
+                        ...parsed.byHand.map((command, index) =>
+                          h.code
+                            .attr('id', id(index === 0 ? 'run-by-hand' : `run-by-hand-${index}`))
+                            .class(styles.args)
+                            .children(command),
                         ),
+                        h.p.attr('id', id('run-raw')).class(styles.waitDetail).children(facts.reason),
+                      ),
                 ),
                 h.button
                   .attr('type', 'button')

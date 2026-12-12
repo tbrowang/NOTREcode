@@ -1523,7 +1523,7 @@ const fileView = ReviewDef.fragment((h, model: ReviewModel, diff: ThreadDiff, fi
             'Viewed',
           ),
         ),
-      open ? bodyView(h, model, diff, file) : null,
+      open && bodyView(h, model, diff, file),
     )
 })
 
@@ -1591,7 +1591,7 @@ const folderView = ReviewDef.fragment((h, model: ReviewModel, folder: Folder, pr
               h.span.class(classes(styles.icon, iconMasks.folder)).attr('aria-hidden', 'true'),
               h.span.class(styles.name).children(name),
             ),
-          open ? folderView(h, model, child, path) : null,
+          open && folderView(h, model, child, path),
         )
     }),
     ...filesByName(folder).map(file => treeRow(h, model, file)),

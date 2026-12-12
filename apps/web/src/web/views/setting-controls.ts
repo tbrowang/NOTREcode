@@ -1069,7 +1069,7 @@ const overridesView = <Msg>(
                 modifiedDot(h),
                 h.span.class(styles.subName).children(fieldTitle(field)),
                 h.span.class(styles.overrideSummary).attr('data-setting-override-summary', kind).children(overrideSummary(field.shape, value)),
-                layer === undefined ? null : h.span.class(styles.overrideLayer).attr('data-setting-override-layer', kind).children(layer),
+                layer !== undefined && h.span.class(styles.overrideLayer).attr('data-setting-override-layer', kind).children(layer),
               ),
             h.div.class(styles.overrideBody).children(objectView(context, field.shape, at, `${label} ${field.name}`)),
           ),
@@ -1093,30 +1093,29 @@ const overridesView = <Msg>(
           .attr('data-setting-overrides-summary', marker)
           .children(
             h.span.class(styles.overrideChevron).attr('aria-hidden', 'true'),
-            set.length === 0 ? null : modifiedDot(h),
+            set.length !== 0 && modifiedDot(h),
             h.span.class(styles.overridesCount).children(`${set.length} of ${fields.length} ${fields.length === 1 ? 'kind' : 'kinds'} overridden`),
           ),
         h.div.class(styles.overridesBody).children(
           ...kinds,
-          unset.length === 0
-            ? null
-            : h.div.class(styles.pickAdd).children(
-                SelectField(h, {
-                  key: context.idOf([...path, '$add']),
-                  props: {
-                    id: context.idOf([...path, '$add']),
-                    label: `Add a ${label} override`,
-                    value: '',
-                    placeholder: 'Add override…',
-                    wide: true,
-                    options: unset.map(field => ({ value: field.name, label: fieldTitle(field) })),
-                  },
-                  onEmit: event => {
-                    const field = unset.find(entry => entry.name === event.value)
-                    return field === undefined ? undefined : context.events.set([...path, field.name], defaultFor(field.shape))
-                  },
-                }),
-              ),
+          unset.length !== 0 &&
+            h.div.class(styles.pickAdd).children(
+              SelectField(h, {
+                key: context.idOf([...path, '$add']),
+                props: {
+                  id: context.idOf([...path, '$add']),
+                  label: `Add a ${label} override`,
+                  value: '',
+                  placeholder: 'Add override…',
+                  wide: true,
+                  options: unset.map(field => ({ value: field.name, label: fieldTitle(field) })),
+                },
+                onEmit: event => {
+                  const field = unset.find(entry => entry.name === event.value)
+                  return field === undefined ? undefined : context.events.set([...path, field.name], defaultFor(field.shape))
+                },
+              }),
+            ),
         ),
       ),
   ]

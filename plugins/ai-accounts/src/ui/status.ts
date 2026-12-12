@@ -1610,13 +1610,12 @@ export const AccountStatusNoDeps = StatusDef.make({
         menu,
         cards,
         overflowList,
-        model.adding
-          ? AddAccountChild(h, {
-              key: 'add-account',
-              props: { scope: 'account-status-add' },
-              onEmit: event => Message.ClosedAddAccount({ added: event.added }),
-            })
-          : null,
+        model.adding &&
+          AddAccountChild(h, {
+            key: 'add-account',
+            props: { scope: 'account-status-add' },
+            onEmit: event => Message.ClosedAddAccount({ added: event.added }),
+          }),
       )
   },
 })

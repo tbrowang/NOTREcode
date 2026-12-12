@@ -479,8 +479,8 @@ export const AddMachineDialogNoDeps = AddMachineDef.make({
                       .children(h.span.class(iconMasks.close).attr('aria-hidden', 'true')),
                   ),
                   h.div.class(anchoredPanel.body).children(
-                    paired.length === 0 ? null : group('paired').children(heading('paired', 'Your machines'), ...paired),
-                    tailnet.length === 0 ? null : group('suggestions').children(heading('suggestions', 'On your tailnet'), ...tailnet),
+                    paired.length !== 0 && group('paired').children(heading('paired', 'Your machines'), ...paired),
+                    tailnet.length !== 0 && group('suggestions').children(heading('suggestions', 'On your tailnet'), ...tailnet),
                     ...model.notes.map(note => h.p.attr('data-machine-note', '').class(inlineError).children(note)),
                     h.div.class(styles.section).children(
                       h.label.class(styles.field).attr('for', id('address')).children('Add by address or pairing link'),
@@ -501,33 +501,30 @@ export const AddMachineDialogNoDeps = AddMachineDef.make({
                       ),
                     ),
                     // Under the field it is about: the address until it answers, then the code and the name.
-                    checked === null ? error : null,
-                    checks.length === 0
-                      ? null
-                      : h.ul
-                          .attr('role', 'status')
-                          .attr('data-machine-checks', '')
-                          .class(styles.checks)
-                          .children(...checks),
-                    checked === null || checked.code
-                      ? null
-                      : h.label.class(styles.field).children(
-                          'One-time code',
-                          input('code', model.code)
-                            .attr('placeholder', 'notre web login prints it')
-                            .on('input', ({ value }) => AddMachineMessage.TypedCode({ value }))
-                            .on('keydown', onEnter(AddMachineMessage.PressedPair())),
-                        ),
-                    checked === null
-                      ? null
-                      : h.label.class(styles.field).children(
-                          'Name',
-                          input('name', model.name)
-                            .attr('maxlength', '80')
-                            .on('input', ({ value }) => AddMachineMessage.TypedName({ value }))
-                            .on('keydown', onEnter(AddMachineMessage.PressedPair())),
-                        ),
-                    checked === null ? null : error,
+                    checked === null && error,
+                    checks.length !== 0 &&
+                      h.ul
+                        .attr('role', 'status')
+                        .attr('data-machine-checks', '')
+                        .class(styles.checks)
+                        .children(...checks),
+                    !(checked === null || checked.code) &&
+                      h.label.class(styles.field).children(
+                        'One-time code',
+                        input('code', model.code)
+                          .attr('placeholder', 'notre web login prints it')
+                          .on('input', ({ value }) => AddMachineMessage.TypedCode({ value }))
+                          .on('keydown', onEnter(AddMachineMessage.PressedPair())),
+                      ),
+                    checked !== null &&
+                      h.label.class(styles.field).children(
+                        'Name',
+                        input('name', model.name)
+                          .attr('maxlength', '80')
+                          .on('input', ({ value }) => AddMachineMessage.TypedName({ value }))
+                          .on('keydown', onEnter(AddMachineMessage.PressedPair())),
+                      ),
+                    checked !== null && error,
                     h.p
                       .class(styles.hint)
                       .attr('data-machine-hint', '')

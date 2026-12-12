@@ -279,12 +279,11 @@ const machinesBlock = (h: H, model: typeof HarnessesModel.Type, scope: string) =
             .class(styles.chip)
             .children(fleetStateLabels[machine.state]),
         ),
-        machine.state === 'ready' || machine.state === 'nothing-to-do'
-          ? null
-          : h.p
-              .attr('id', id(`machine-hint-${machine.peerId}`))
-              .class(styles.hint)
-              .children(machine.hint),
+        !(machine.state === 'ready' || machine.state === 'nothing-to-do') &&
+          h.p
+            .attr('id', id(`machine-hint-${machine.peerId}`))
+            .class(styles.hint)
+            .children(machine.hint),
       )
   return h.div
     .attr('id', id('machines'))
@@ -304,20 +303,18 @@ const machinesBlock = (h: H, model: typeof HarnessesModel.Type, scope: string) =
                   : `${TextKit.plural({ count: fleet.machines.length, one: 'machine' })} enrolled, ${fleet.summary.ready} can update now.`,
             ),
           ),
-        ready.length === 0
-          ? null
-          : Button(h, { props: { type: 'button', disabled: model.busy }, onPress: HarnessesMessage.ClickedFleetAll() })
-              .attr('id', id('update-all-machines'))
-              .class(buttonClasses.primarySm)
-              .children('Update all machines'),
+        ready.length !== 0 &&
+          Button(h, { props: { type: 'button', disabled: model.busy }, onPress: HarnessesMessage.ClickedFleetAll() })
+            .attr('id', id('update-all-machines'))
+            .class(buttonClasses.primarySm)
+            .children('Update all machines'),
       ),
-      fleet === null || fleet.machines.length === 0
-        ? null
-        : h.ul
-            .attr('id', id('machine-rows'))
-            .class(styles.rows)
-            .children(...fleet.machines.map(row)),
-      model.fleetDone === '' ? null : h.pre.attr('id', id('fleet-done')).class(styles.notice).children(model.fleetDone),
+      !(fleet === null || fleet.machines.length === 0) &&
+        h.ul
+          .attr('id', id('machine-rows'))
+          .class(styles.rows)
+          .children(...fleet.machines.map(row)),
+      model.fleetDone !== '' && h.pre.attr('id', id('fleet-done')).class(styles.notice).children(model.fleetDone),
     )
 }
 
@@ -513,24 +510,22 @@ const refusedState = (h: H, model: typeof HarnessesModel.Type, scope: string) =>
         .attr('data-refused-reason', '')
         .class(panelClasses.emptyText)
         .children(...codeSpans(h, sentence(reason))),
-      next === ''
-        ? null
-        : h.p
-            .attr('data-refused-next', '')
-            .class(panelClasses.emptyText)
-            .children(...codeSpans(h, next)),
-      command === null
-        ? null
-        : h.div
-            .attr('data-copy-command', command)
-            .class(styles.command)
-            .children(
-              h.code.class(styles.commandText).children(command),
-              Button(h, { props: { type: 'button' }, onPress: HarnessesMessage.ClickedCopy({ text: command }) })
-                .attr('aria-label', `Copy ${command}`)
-                .class(classes(buttonClasses.ghostSm, styles.tap))
-                .children(model.copied === command ? 'Copied' : 'Copy'),
-            ),
+      next !== '' &&
+        h.p
+          .attr('data-refused-next', '')
+          .class(panelClasses.emptyText)
+          .children(...codeSpans(h, next)),
+      command !== null &&
+        h.div
+          .attr('data-copy-command', command)
+          .class(styles.command)
+          .children(
+            h.code.class(styles.commandText).children(command),
+            Button(h, { props: { type: 'button' }, onPress: HarnessesMessage.ClickedCopy({ text: command }) })
+              .attr('aria-label', `Copy ${command}`)
+              .class(classes(buttonClasses.ghostSm, styles.tap))
+              .children(model.copied === command ? 'Copied' : 'Copy'),
+          ),
       Button(h, { props: { type: 'button', disabled: model.busy }, onPress: HarnessesMessage.ClickedCheck() })
         .attr('id', `${scope}-check`)
         .class(classes(buttonClasses.secondarySm, styles.tap))
@@ -657,15 +652,13 @@ export const HarnessesNoDeps = HarnessesDef.make({
               .children(
                 h.span.class(styles.title).children(providerLabels[target.provider]),
                 // A CLI this machine does not have has no version and no installer to name.
-                target.state === 'missing'
-                  ? null
-                  : [
-                      versionLine(h, target, id),
-                      h.span
-                        .attr('id', id(`owner-${target.provider}`))
-                        .class(styles.owner)
-                        .children(ownerChips[target.installOwner]),
-                    ],
+                target.state !== 'missing' && [
+                  versionLine(h, target, id),
+                  h.span
+                    .attr('id', id(`owner-${target.provider}`))
+                    .class(styles.owner)
+                    .children(ownerChips[target.installOwner]),
+                ],
               ),
             h.div.class(styles.end).children(
               h.span
@@ -680,28 +673,26 @@ export const HarnessesNoDeps = HarnessesDef.make({
                 label: ready || target.state === 'current' ? 'Details' : target.state === 'missing' ? 'How to install' : 'How to update',
               }),
               // A row notrecode cannot drive explains itself behind its disclosure: never a button that cannot honour it.
-              ready
-                ? Button(h, { props: { type: 'button', disabled: model.busy }, onPress: HarnessesMessage.ClickedUpdate({ provider: target.provider }) })
-                    .attr('id', id(`update-${target.provider}`))
-                    .class(buttonClasses.secondarySm)
-                    .children('Update')
-                : null,
+              ready &&
+                Button(h, { props: { type: 'button', disabled: model.busy }, onPress: HarnessesMessage.ClickedUpdate({ provider: target.provider }) })
+                  .attr('id', id(`update-${target.provider}`))
+                  .class(buttonClasses.secondarySm)
+                  .children('Update'),
             ),
           ),
-          open
-            ? h.div
-                .attr('id', id(`details-body-${target.provider}`))
-                .class(styles.details)
-                .children(
-                  h.span.class(styles.path).children(target.resolvedPath ?? target.executable),
-                  ready
-                    ? h.p.class(styles.hint).children(...codeSpans(h, target.effects))
-                    : h.p
-                        .attr('id', id(`hint-${target.provider}`))
-                        .class(styles.hint)
-                        .children(...codeSpans(h, target.hint)),
-                )
-            : null,
+          open &&
+            h.div
+              .attr('id', id(`details-body-${target.provider}`))
+              .class(styles.details)
+              .children(
+                h.span.class(styles.path).children(target.resolvedPath ?? target.executable),
+                ready
+                  ? h.p.class(styles.hint).children(...codeSpans(h, target.effects))
+                  : h.p
+                      .attr('id', id(`hint-${target.provider}`))
+                      .class(styles.hint)
+                      .children(...codeSpans(h, target.hint)),
+              ),
         )
     }
     const refused = plan === null && model.error !== ''
@@ -724,22 +715,20 @@ export const HarnessesNoDeps = HarnessesDef.make({
               .attr('id', id('check'))
               .class(buttonClasses.secondarySm)
               .children('Check for updates'),
-            ready.length === 0
-              ? null
-              : Button(h, { props: { type: 'button', disabled: model.busy }, onPress: HarnessesMessage.ClickedUpdateAll() })
-                  .attr('id', id('update-all'))
-                  .class(buttonClasses.primarySm)
-                  .children('Update all'),
+            ready.length !== 0 &&
+              Button(h, { props: { type: 'button', disabled: model.busy }, onPress: HarnessesMessage.ClickedUpdateAll() })
+                .attr('id', id('update-all'))
+                .class(buttonClasses.primarySm)
+                .children('Update all'),
           ),
         ),
-        plan === null
-          ? null
-          : h.ul
-              .attr('id', id('rows'))
-              .class(styles.rows)
-              .children(...plan.targets.map(row)),
+        plan !== null &&
+          h.ul
+            .attr('id', id('rows'))
+            .class(styles.rows)
+            .children(...plan.targets.map(row)),
         machinesBlock(h, model, scope),
-        model.done === '' ? null : h.pre.attr('id', id('done')).class(styles.notice).children(model.done),
+        model.done !== '' && h.pre.attr('id', id('done')).class(styles.notice).children(model.done),
         model.error === ''
           ? h.p.attr('id', id('error'))
           : h.p

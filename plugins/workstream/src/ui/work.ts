@@ -2506,10 +2506,7 @@ const lineDetails = (h: Html.H<typeof WorkMessage.Type>, model: WorkModel, sourc
             h.dt.children('Ids'),
             h.dd
               .class(styles.ids)
-              .children(
-                idCopy(h, { id: entry.commit, what: 'commit id' }),
-                entry.change === undefined ? null : idCopy(h, { id: entry.change, what: 'change id' }),
-              ),
+              .children(idCopy(h, { id: entry.commit, what: 'commit id' }), entry.change !== undefined && idCopy(h, { id: entry.change, what: 'change id' })),
             h.dt.children('Landed'),
             h.dd.children(h.time.attr('datetime', new Date(entry.at).toISOString()).children(landedAt(entry.at))),
             h.dt.children('Work'),
@@ -2588,12 +2585,11 @@ const dayRail = (h: Html.H<typeof WorkMessage.Type>, model: WorkModel, days: Rea
           const month = new Date(each.day).getMonth()
           const firstOfMonth = index === 0 || new Date(days[index - 1]?.day ?? 0).getMonth() !== month
           return h.li.key(String(each.day)).children(
-            firstOfMonth
-              ? h.span
-                  .class(styles.dayRailMonth)
-                  .attr('aria-hidden', 'true')
-                  .children(new Date(each.day).toLocaleDateString('en', { month: 'short' }))
-              : null,
+            firstOfMonth &&
+              h.span
+                .class(styles.dayRailMonth)
+                .attr('aria-hidden', 'true')
+                .children(new Date(each.day).toLocaleDateString('en', { month: 'short' })),
             h.button
               .attr('type', 'button')
               .class(styles.dayMark)
@@ -2630,24 +2626,23 @@ const changelogView = WorkDef.fragment((h, model: WorkModel) => {
     .attr('data-work-changelog-revs', String(!linesOnly))
     .class(styles.changelog)
     .children(
-      weeks.length < 2
-        ? null
-        : h.div
-            .class(styles.dayJump)
-            .attr('data-work-day-jump', '')
-            .children(
-              SelectField(h, {
-                key: 'day-jump',
-                props: {
-                  id: domId(model, 'work-day-jump'),
-                  label: 'Jump to day',
-                  value: model.jumpedDay === 0 ? '' : String(model.jumpedDay),
-                  placeholder: 'Jump to day',
-                  options: weeks.map(each => ({ value: String(each.day), label: `${dayTitle(each.day)} · ${String(dayCount(each))}` })),
-                },
-                onEmit: ({ value }) => WorkMessage.JumpedToDay({ day: Number(value) }),
-              }),
-            ),
+      !(weeks.length < 2) &&
+        h.div
+          .class(styles.dayJump)
+          .attr('data-work-day-jump', '')
+          .children(
+            SelectField(h, {
+              key: 'day-jump',
+              props: {
+                id: domId(model, 'work-day-jump'),
+                label: 'Jump to day',
+                value: model.jumpedDay === 0 ? '' : String(model.jumpedDay),
+                placeholder: 'Jump to day',
+                options: weeks.map(each => ({ value: String(each.day), label: `${dayTitle(each.day)} · ${String(dayCount(each))}` })),
+              },
+              onEmit: ({ value }) => WorkMessage.JumpedToDay({ day: Number(value) }),
+            }),
+          ),
       ...weeks.map(week =>
         h.section
           .key(String(week.day))
@@ -2660,7 +2655,7 @@ const changelogView = WorkDef.fragment((h, model: WorkModel) => {
               .children(dayTitle(week.day), h.span.class(styles.dayCount).children(` · ${String(dayCount(week))}`)),
             ...week.projects.map(group =>
               h.div.key(group.root).children(
-                !linesOnly || week.projects.length > 1 ? h.h3.class(styles.projectHead).children(nameOf(group.root)) : null,
+                (!linesOnly || week.projects.length > 1) && h.h3.class(styles.projectHead).children(nameOf(group.root)),
                 linesOnly
                   ? h.ol
                       .attr('data-work-entry-lines', group.root)
@@ -3573,7 +3568,7 @@ const bodyView = WorkDef.fragment((h, model: WorkModel) => {
           .class(styles.changelogBody)
           .children(
             h.div.class(styles.scroller).children(changelogView(h, model)),
-            changelogDays(model.board.changelog, model.project).length < 2 ? null : dayRail(h, model, changelogDays(model.board.changelog, model.project)),
+            !(changelogDays(model.board.changelog, model.project).length < 2) && dayRail(h, model, changelogDays(model.board.changelog, model.project)),
           ),
       )
   if (model.board.rows.length === 0)

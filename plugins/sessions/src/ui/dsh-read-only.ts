@@ -105,18 +105,17 @@ export const dshReadOnlyComponent = Html.component({ name: 'DshReadOnly', model:
         model.working
           ? h.span.class(styles.working).children(h.span.class(styles.pulse).attr('aria-hidden', 'true'), 'DSH is working')
           : h.span.class(`${iconMasks.eye} ${styles.icon}`).attr('aria-hidden', 'true'),
-        model.working ? h.span.class(styles.dot).attr('aria-hidden', 'true').children('·') : null,
+        model.working && h.span.class(styles.dot).attr('aria-hidden', 'true').children('·'),
         h.span.class(styles.words).children('Read-only DSH session'),
-        model.link === '' ? null : h.span.class(styles.dot).attr('aria-hidden', 'true').children('·'),
-        model.link === ''
-          ? null
-          : h.a
-              .class(styles.link)
-              .attr('href', model.link)
-              .attr('target', '_blank')
-              .attr('rel', 'noopener noreferrer')
-              .attr('data-dsh-open', '')
-              .children('Open in DSH', h.span.class(iconMasks.arrowRight).attr('aria-hidden', 'true')),
+        model.link !== '' && h.span.class(styles.dot).attr('aria-hidden', 'true').children('·'),
+        model.link !== '' &&
+          h.a
+            .class(styles.link)
+            .attr('href', model.link)
+            .attr('target', '_blank')
+            .attr('rel', 'noopener noreferrer')
+            .attr('data-dsh-open', '')
+            .children('Open in DSH', h.span.class(iconMasks.arrowRight).attr('aria-hidden', 'true')),
       ),
 })
 

@@ -74,15 +74,15 @@ const accountHeader = (h: H, model: PanelModel, view: AccountView) => {
       h.div.class(styles.headTools).children(
         AccountParts.statusDot(h, status, { words: 'always' }),
         // `No local profile`: the one next step is this machine's own login, through the same adopt Settings runs.
-        account.kind !== 'api' && view.auth?.method === noLocalProfile
-          ? h.button
-              .attr('type', 'button')
-              .attr('data-adopt-login', account.id)
-              .attr('disabled', model.busy ? '' : undefined)
-              .class(buttonClasses.secondarySm)
-              .on('click', PanelMessage.PressedAdopt({ kind: account.kind }))
-              .children('Adopt this login')
-          : null,
+        account.kind !== 'api' &&
+          view.auth?.method === noLocalProfile &&
+          h.button
+            .attr('type', 'button')
+            .attr('data-adopt-login', account.id)
+            .attr('disabled', model.busy ? '' : undefined)
+            .class(buttonClasses.secondarySm)
+            .on('click', PanelMessage.PressedAdopt({ kind: account.kind }))
+            .children('Adopt this login'),
         h.span.class(styles.divider).attr('aria-hidden', 'true'),
         AccountParts.switchControl(h, {
           id: `show-${account.id}`,

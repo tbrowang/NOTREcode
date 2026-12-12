@@ -324,18 +324,17 @@ export const ThreadToolsNoDeps = ToolsDef.make({
                   ),
                 ),
                 h.div.class(styles.separator),
-                shown === undefined
-                  ? null
-                  : h.div
-                      .class(styles.detail)
-                      .attr('data-agent-detail', shown.id)
-                      .children(
-                        ...(shown.description === '' ? [] : [h.p.class(styles.detailText).attr('data-agent-brief', '').children(shown.description)]),
-                        h.p
-                          .class(styles.detailTools)
-                          .attr('data-agent-policy', shown.policy ?? 'all')
-                          .children(policyLine(shown)),
-                      ),
+                shown !== undefined &&
+                  h.div
+                    .class(styles.detail)
+                    .attr('data-agent-detail', shown.id)
+                    .children(
+                      ...(shown.description === '' ? [] : [h.p.class(styles.detailText).attr('data-agent-brief', '').children(shown.description)]),
+                      h.p
+                        .class(styles.detailTools)
+                        .attr('data-agent-policy', shown.policy ?? 'all')
+                        .children(policyLine(shown)),
+                    ),
                 ...(model.error === null ? [] : [h.p.class(styles.alert).attr('role', 'alert').children(model.error)]),
               ),
           ),

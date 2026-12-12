@@ -368,7 +368,7 @@ const menuView = SettingsSectionsDef.fragment((h, model: typeof SettingsSections
                 .item({ element: h.div, value: entry.value })
                 .class(styles.menuItem)
                 .attr('data-settings-menu-item', entry.value)
-                .children(entry.label, entry.more === true ? h.span.class(iconMasks.chevron).attr('aria-hidden', 'true') : null),
+                .children(entry.label, entry.more === true && h.span.class(iconMasks.chevron).attr('aria-hidden', 'true')),
             ]),
           ),
       ),
@@ -449,29 +449,27 @@ export const SettingsSections = SettingsSectionsDef.make({
         ),
       // A phone has one search, above this list (VS Code's settings search): it narrows the sections by their names and
       // by the settings they hold, so a second field over the list would only repeat it.
-      facts.phone
-        ? null
-        : h.label.class(styles.filterBox).children(
-            h.span.class(classes(iconMasks.search, styles.filterIcon)).attr('aria-hidden', 'true'),
-            h.input
-              .attr('id', 'settings-sections-filter')
-              .attr('type', 'search')
-              .attr('aria-label', 'Filter sections')
-              .attr('placeholder', 'Filter sections')
-              .attr('autocomplete', 'off')
-              .attr('spellcheck', 'false')
-              .class(styles.filter)
-              .value(model.filter)
-              .on('input', ({ value }) => SettingsSectionsMessage.Filtered({ value }))
-              .on('keydown', ({ key }) => (key === 'Escape' && model.filter !== '' ? SettingsSectionsMessage.Filtered({ value: '' }) : undefined)),
-          ),
+      !facts.phone &&
+        h.label.class(styles.filterBox).children(
+          h.span.class(classes(iconMasks.search, styles.filterIcon)).attr('aria-hidden', 'true'),
+          h.input
+            .attr('id', 'settings-sections-filter')
+            .attr('type', 'search')
+            .attr('aria-label', 'Filter sections')
+            .attr('placeholder', 'Filter sections')
+            .attr('autocomplete', 'off')
+            .attr('spellcheck', 'false')
+            .class(styles.filter)
+            .value(model.filter)
+            .on('input', ({ value }) => SettingsSectionsMessage.Filtered({ value }))
+            .on('keydown', ({ key }) => (key === 'Escape' && model.filter !== '' ? SettingsSectionsMessage.Filtered({ value: '' }) : undefined)),
+        ),
       // Modified with nothing modified is not a search that missed: it says nothing differs (dogfood 2026-12-04 #16).
-      flat.length === 0
-        ? h.p
-            .attr('id', 'settings-sections-empty')
-            .class(styles.empty)
-            .children(facts.modified && facts.query.trim() === '' && words === '' ? 'Nothing differs from the defaults.' : 'No section matches.')
-        : null,
+      flat.length === 0 &&
+        h.p
+          .attr('id', 'settings-sections-empty')
+          .class(styles.empty)
+          .children(facts.modified && facts.query.trim() === '' && words === '' ? 'Nothing differs from the defaults.' : 'No section matches.'),
       h.div
         .key('settings-sections-scroll')
         .class(styles.scroll)
@@ -532,13 +530,11 @@ export const SettingsSections = SettingsSectionsDef.make({
                         .children(
                           h.span.class(classes(section.icon, styles.rowIcon, toneOf[group.category])).attr('aria-hidden', 'true'),
                           h.span.class(styles.rowLabel).children(section.label),
-                          keptOf(facts, section) === undefined
-                            ? null
-                            : h.span.class(classes(iconMasks.pin, styles.kept)).attr('data-tip', 'In the sidebar').attr('aria-hidden', 'true'),
+                          keptOf(facts, section) !== undefined &&
+                            h.span.class(classes(iconMasks.pin, styles.kept)).attr('data-tip', 'In the sidebar').attr('aria-hidden', 'true'),
                           // DSH's ↗: the row opens its page in the layout, not a section here.
-                          section.opens === ''
-                            ? null
-                            : h.span.class(classes(iconMasks.arrowRight, styles.opens)).attr('data-settings-opens', section.opens).attr('aria-hidden', 'true'),
+                          section.opens !== '' &&
+                            h.span.class(classes(iconMasks.arrowRight, styles.opens)).attr('data-settings-opens', section.opens).attr('aria-hidden', 'true'),
                         )
                       const open = model.menu === section.value
                       return h.div

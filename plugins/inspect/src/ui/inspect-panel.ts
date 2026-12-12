@@ -390,9 +390,9 @@ const details = (h: H, pinned: Pinned, node: SlotNode) => {
     h.div
       .class(styles.actions)
       .children(
-        panelBody ? null : button({ action: 'hide', label: 'Hide item', message: PanelMessage.PressedHide() }),
-        item === null ? null : button({ action: 'disable', label: 'Disable plugin…', message: PanelMessage.PressedDisable(), danger: true }),
-        item === null ? null : button({ action: 'settings', label: 'Plugin settings', message: PanelMessage.PressedSettings() }),
+        !panelBody && button({ action: 'hide', label: 'Hide item', message: PanelMessage.PressedHide() }),
+        item !== null && button({ action: 'disable', label: 'Disable plugin…', message: PanelMessage.PressedDisable(), danger: true }),
+        item !== null && button({ action: 'settings', label: 'Plugin settings', message: PanelMessage.PressedSettings() }),
       ),
   )
   if (pinned.loading) return [h.p.class(styles.empty).children('Reading…')]

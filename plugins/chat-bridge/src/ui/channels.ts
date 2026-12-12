@@ -329,10 +329,10 @@ export const ChannelsNoDeps = Def.make({
                             h.span
                               .class(styles.check)
                               .children(
-                                item.disabled === true || model.picked.includes(item.value) ? h.span.class(iconMasks.check).attr('aria-hidden', 'true') : null,
+                                (item.disabled === true || model.picked.includes(item.value)) && h.span.class(iconMasks.check).attr('aria-hidden', 'true'),
                               ),
                             h.span.class(classes(styles.entryLabel, truncate)).children(item.label),
-                            item.disabled === true ? h.span.class(styles.entryNote).children('Added') : null,
+                            item.disabled === true && h.span.class(styles.entryNote).children('Added'),
                           ),
                       ),
                     ),
@@ -417,7 +417,7 @@ export const ChannelsNoDeps = Def.make({
           : channels.length === 0
             ? PanelParts.empty(h, { title: 'The bot listens in no channel', icon: iconMasks.chat })
             : h.div.class(styles.rows).children(channels.map(rowView)),
-        model.error === '' ? null : PanelParts.error(h, { message: model.error }),
+        model.error !== '' && PanelParts.error(h, { message: model.error }),
       )
   },
 })

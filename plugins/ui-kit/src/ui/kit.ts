@@ -421,7 +421,7 @@ const navButton = (h: H, model: KitModel, item: string, label: string, count?: n
       .attr('aria-current', model.item === item ? 'true' : undefined)
       .class(styles.navItem)
       .on('click', KitMessage.Selected({ item }))
-      .children(h.span.class(truncate).children(label), count === undefined ? null : h.span.class(styles.navCount).children(String(count))),
+      .children(h.span.class(truncate).children(label), count !== undefined && h.span.class(styles.navCount).children(String(count))),
   )
 
 const groupsOf = (components: ReadonlyArray<KitComponent>) => [...new Set(components.map(component => component.group))]
@@ -442,12 +442,10 @@ const sidebar = (h: H, model: KitModel, shown: KitCatalog) =>
         .value(model.query)
         .on('input', ({ value }) => KitMessage.Searched({ value })),
       h.ul.class(styles.navList).children(navButton(h, model, '', 'Overview')),
-      shown.tokens.length === 0
-        ? null
-        : [
-            h.h2.class(styles.sectionTitle).children('Tokens'),
-            h.ul.class(styles.navList).children(...shown.tokens.map(group => navButton(h, model, tokenItem(group.id), group.title, group.tokens.length))),
-          ],
+      shown.tokens.length !== 0 && [
+        h.h2.class(styles.sectionTitle).children('Tokens'),
+        h.ul.class(styles.navList).children(...shown.tokens.map(group => navButton(h, model, tokenItem(group.id), group.title, group.tokens.length))),
+      ],
       ...groupsOf(shown.components).map(group => [
         h.h2.key(`group-${group}`).class(styles.sectionTitle).children(group),
         h.ul
@@ -459,9 +457,9 @@ const sidebar = (h: H, model: KitModel, shown: KitCatalog) =>
               .map(component => navButton(h, model, componentItem(component.id), component.title)),
           ),
       ]),
-      shown.components.length === 0 && shown.tokens.length === 0
-        ? h.p.class(styles.overviewText).attr('data-kit-no-match', '').children('No component or token matches.')
-        : null,
+      shown.components.length === 0 &&
+        shown.tokens.length === 0 &&
+        h.p.class(styles.overviewText).attr('data-kit-no-match', '').children('No component or token matches.'),
     )
 
 const toolbar = (h: H, model: KitModel, catalog: KitCatalog) =>
@@ -553,7 +551,7 @@ const exampleView = (h: H, model: KitModel, catalog: KitCatalog, component: KitC
           ? h.p.class(styles.overviewText).children(model.examplesReady ? 'This example is not in the loaded kit; reload the page.' : 'Loading…')
           : render(h, label => KitMessage.Acted({ label: `${component.title}: ${label}` })),
       ),
-      codeOpen ? h.pre.class(styles.exampleCode).attr('data-kit-code', key).children(example.code) : null,
+      codeOpen && h.pre.class(styles.exampleCode).attr('data-kit-code', key).children(example.code),
     )
 }
 
@@ -577,35 +575,34 @@ const componentView = (h: H, model: KitModel, catalog: KitCatalog, component: Ki
             .class(styles.codeRow)
             .children(h.pre.class(styles.code).children(component.usage), copyButton(h, model, `${component.id}:usage`, component.usage)),
         ),
-      component.props.length === 0
-        ? null
-        : h.section
-            .class(styles.block)
-            .attr('aria-label', 'Props')
-            .children(
-              h.h3.class(styles.blockTitle).children('Props'),
-              h.table
-                .class(styles.table)
-                .children(
-                  h.thead.children(
-                    h.tr.children(
-                      ...['Name', 'Type', 'Default', 'Description'].map(name => h.th.key(name).class(classes(styles.cell, styles.headCell)).children(name)),
-                    ),
-                  ),
-                  h.tbody.children(
-                    ...component.props.map(prop =>
-                      h.tr
-                        .key(prop.name)
-                        .children(
-                          h.td.class(classes(styles.cell, styles.mono)).children(prop.name),
-                          h.td.class(classes(styles.cell, styles.mono)).children(prop.type),
-                          h.td.class(classes(styles.cell, styles.mono)).children(prop.default ?? '—'),
-                          h.td.class(styles.cell).children(prop.description),
-                        ),
-                    ),
+      component.props.length !== 0 &&
+        h.section
+          .class(styles.block)
+          .attr('aria-label', 'Props')
+          .children(
+            h.h3.class(styles.blockTitle).children('Props'),
+            h.table
+              .class(styles.table)
+              .children(
+                h.thead.children(
+                  h.tr.children(
+                    ...['Name', 'Type', 'Default', 'Description'].map(name => h.th.key(name).class(classes(styles.cell, styles.headCell)).children(name)),
                   ),
                 ),
-            ),
+                h.tbody.children(
+                  ...component.props.map(prop =>
+                    h.tr
+                      .key(prop.name)
+                      .children(
+                        h.td.class(classes(styles.cell, styles.mono)).children(prop.name),
+                        h.td.class(classes(styles.cell, styles.mono)).children(prop.type),
+                        h.td.class(classes(styles.cell, styles.mono)).children(prop.default ?? '—'),
+                        h.td.class(styles.cell).children(prop.description),
+                      ),
+                  ),
+                ),
+              ),
+          ),
     )
 
 /** How one token is shown, by its group: a swatch, a square, a bar, a sample, a raised card, or its value alone. */
@@ -657,7 +654,7 @@ const tokensView = (h: H, model: KitModel, catalog: KitCatalog, group: KitTokenG
       h.div
         .class(styles.heading)
         .children(h.h2.class(styles.title).children(group.title), h.p.class(styles.description).children(`${group.tokens.length} tokens`)),
-      group.id === 'elevation' ? toolbar(h, model, catalog) : null,
+      group.id === 'elevation' && toolbar(h, model, catalog),
       group.id === 'elevation'
         ? stage(h, model, catalog, h.div.class(styles.tokenGrid).children(...group.tokens.map(token => tokenCard(h, model, group, token))))
         : h.div.class(styles.tokenGrid).children(...group.tokens.map(token => tokenCard(h, model, group, token))),
@@ -720,17 +717,16 @@ const overview = (h: H, shown: KitCatalog) =>
               ),
           ),
       ),
-      shown.tokens.length === 0
-        ? null
-        : h.section
-            .class(styles.block)
-            .attr('aria-label', 'Tokens')
-            .children(
-              h.h3.class(styles.blockTitle).children('Tokens'),
-              h.div
-                .class(styles.overview)
-                .children(...shown.tokens.map(group => overviewCard(h, tokenItem(group.id), group.title, `${group.tokens.length} tokens`))),
-            ),
+      shown.tokens.length !== 0 &&
+        h.section
+          .class(styles.block)
+          .attr('aria-label', 'Tokens')
+          .children(
+            h.h3.class(styles.blockTitle).children('Tokens'),
+            h.div
+              .class(styles.overview)
+              .children(...shown.tokens.map(group => overviewCard(h, tokenItem(group.id), group.title, `${group.tokens.length} tokens`))),
+          ),
     )
 
 const itemView = (h: H, model: KitModel, catalog: KitCatalog, shown: KitCatalog) => {
@@ -837,27 +833,25 @@ export const KitNoDeps = KitDef.make({
       .children(
         sidebar(h, model, shown),
         h.main.class(styles.main).children(
-          model.error === '' ? null : PanelParts.error(h, { message: model.error }),
-          failures.length === 0
-            ? null
-            : PanelParts.error(h, {
-                message: `Not listed: ${failures.join('; ')}`,
-                recovery: 'Fix the import of that kit-entries module, then reload the page.',
-              }),
+          model.error !== '' && PanelParts.error(h, { message: model.error }),
+          failures.length !== 0 &&
+            PanelParts.error(h, {
+              message: `Not listed: ${failures.join('; ')}`,
+              recovery: 'Fix the import of that kit-entries module, then reload the page.',
+            }),
           ...mainView(h, model, catalog, shown),
-          model.actions.length === 0
-            ? null
-            : h.section
-                .class(styles.block)
-                .attr('aria-label', 'Actions')
-                .children(
-                  h.h3.class(styles.blockTitle).children('Actions'),
-                  h.ol
-                    .class(styles.actions)
-                    .attr('aria-live', 'polite')
-                    .attr('data-kit-actions', '')
-                    .children(...model.actions.map((action, index) => h.li.key(`${index}-${action}`).children(action))),
-                ),
+          model.actions.length !== 0 &&
+            h.section
+              .class(styles.block)
+              .attr('aria-label', 'Actions')
+              .children(
+                h.h3.class(styles.blockTitle).children('Actions'),
+                h.ol
+                  .class(styles.actions)
+                  .attr('aria-live', 'polite')
+                  .attr('data-kit-actions', '')
+                  .children(...model.actions.map((action, index) => h.li.key(`${index}-${action}`).children(action))),
+              ),
         ),
       )
   },

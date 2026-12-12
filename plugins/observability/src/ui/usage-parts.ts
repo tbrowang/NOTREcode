@@ -112,7 +112,7 @@ const card = (
         .children(
           h.div.children(
             h.h2.attr('id', `${options.id}-title`).class(partStyles.cardTitle).children(options.title),
-            options.note === undefined ? null : h.p.class(partStyles.cardNote).children(options.note),
+            options.note !== undefined && h.p.class(partStyles.cardNote).children(options.note),
           ),
           options.control ?? null,
         ),

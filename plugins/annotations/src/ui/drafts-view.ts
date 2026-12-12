@@ -361,14 +361,13 @@ const chipView = (h: Html.H<DraftsMessage>, model: DraftsModel) => {
         .on('click', DraftsMessage.ClearedAll())
         .children('×'),
     ),
-    model.open
-      ? h.div
-          .class(styles.popover)
-          .attr('data-annotations', 'popover')
-          .attr('role', 'dialog')
-          .attr('aria-label', 'Annotations')
-          .children(listView(h, model, annotations), model.error === '' ? null : h.p.attr('role', 'alert').class(styles.error).children(model.error))
-      : null,
+    model.open &&
+      h.div
+        .class(styles.popover)
+        .attr('data-annotations', 'popover')
+        .attr('role', 'dialog')
+        .attr('aria-label', 'Annotations')
+        .children(listView(h, model, annotations), model.error !== '' && h.p.attr('role', 'alert').class(styles.error).children(model.error)),
   )
 }
 
@@ -407,7 +406,7 @@ const panelView = (h: Html.H<DraftsMessage>, model: DraftsModel) => {
               ],
       }),
       body(),
-      annotations !== null && model.error !== '' ? PanelParts.error(h, { message: model.error }) : null,
+      annotations !== null && model.error !== '' && PanelParts.error(h, { message: model.error }),
     )
 }
 

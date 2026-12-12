@@ -135,7 +135,7 @@ export const commentBarComponent = Html.component({ name: 'CommentBar', model: M
             .attr('disabled', model.sending || model.draft.trim() === '' ? '' : undefined)
             .children('Comment'),
         ),
-        model.error === '' ? null : h.p.class(styles.error).attr('data-comment-bar', 'error').attr('role', 'alert').children(model.error),
+        model.error !== '' && h.p.class(styles.error).attr('data-comment-bar', 'error').attr('role', 'alert').children(model.error),
       ),
 })
 

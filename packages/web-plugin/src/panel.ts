@@ -515,15 +515,13 @@ export class PanelParts {
             h.div
               .class(panelClasses.titleRow)
               .children(
-                options.leading === undefined || options.leading.length === 0 ? null : h.span.class(panelClasses.leading).children(options.leading),
+                !(options.leading === undefined || options.leading.length === 0) && h.span.class(panelClasses.leading).children(options.leading),
                 (options.level === 2 ? h.h2 : h.h1).attr('data-panel-title', '').class(panelClasses.title).children(options.title),
-                options.count === undefined
-                  ? null
-                  : h.span.attr('data-panel-count', String(options.count)).class(panelClasses.count).children(String(options.count)),
+                options.count !== undefined && h.span.attr('data-panel-count', String(options.count)).class(panelClasses.count).children(String(options.count)),
               ),
-            options.subtitle === undefined || options.subtitle === '' ? null : h.p.class(panelClasses.subtitle).children(options.subtitle),
+            !(options.subtitle === undefined || options.subtitle === '') && h.p.class(panelClasses.subtitle).children(options.subtitle),
           ),
-        options.actions === undefined || options.actions.length === 0 ? null : h.div.class(panelClasses.actions).children(options.actions),
+        !(options.actions === undefined || options.actions.length === 0) && h.div.class(panelClasses.actions).children(options.actions),
       )
 
   static readonly empty = <M>(h: Html.H<M>, options: EmptyOptions<M>) =>
@@ -536,10 +534,8 @@ export class PanelParts {
           .class(panelClasses.emptyIcon)
           .children(h.span.class(options.icon ?? panelIcons.inbox)),
         h.p.class(panelClasses.emptyTitle).children(options.title),
-        options.text === undefined || options.text === '' ? null : h.p.class(panelClasses.emptyText).children(options.text),
-        options.action === undefined
-          ? null
-          : h.button.attr('type', 'button').class(segmentAction).on('click', options.action.onPress).children(options.action.label),
+        !(options.text === undefined || options.text === '') && h.p.class(panelClasses.emptyText).children(options.text),
+        options.action !== undefined && h.button.attr('type', 'button').class(segmentAction).on('click', options.action.onPress).children(options.action.label),
       )
 
   /**
@@ -556,9 +552,8 @@ export class PanelParts {
           .children(
             h.p.attr('data-panel-error-message', '').class(panelClasses.emptyTitle).children(options.message),
             h.p.attr('data-panel-error-recovery', '').class(panelClasses.errorRecovery).children(options.recovery),
-            options.action === undefined
-              ? null
-              : h.button.attr('type', 'button').class(segmentAction).on('click', options.action.onPress).children(options.action.label),
+            options.action !== undefined &&
+              h.button.attr('type', 'button').class(segmentAction).on('click', options.action.onPress).children(options.action.label),
           )
 
   /** Prose whose `command` spans are code: a hint's backticks are markup, never characters a person reads. */

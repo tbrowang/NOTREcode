@@ -298,7 +298,7 @@ const pill = (
                               h.span.class(classes(iconMasks[options.icon === 'gauge' ? 'gauge' : 'database'], styles.icon)).attr('aria-hidden', 'true'),
                               options.title,
                             ),
-                          options.titleValue === null ? false : h.span.children(options.titleValue),
+                          options.titleValue !== null && h.span.children(options.titleValue),
                         ),
                       ...options.body,
                     ),
@@ -367,16 +367,15 @@ export const ThreadMeterNoDeps = Def.make({
           titleValue: null,
           body: statsBody(h, model),
         }),
-        tokens === 0
-          ? false
-          : pill(h, model, {
-              popover: 'tokens',
-              segments: MeterReadings.tokens(usage),
-              icon: 'database',
-              title: 'Token usage',
-              titleValue: exact(tokens),
-              body: [rows(h, MeterReadings.usage(usage), 'tokens')],
-            }),
+        tokens !== 0 &&
+          pill(h, model, {
+            popover: 'tokens',
+            segments: MeterReadings.tokens(usage),
+            icon: 'database',
+            title: 'Token usage',
+            titleValue: exact(tokens),
+            body: [rows(h, MeterReadings.usage(usage), 'tokens')],
+          }),
       )
   },
 })

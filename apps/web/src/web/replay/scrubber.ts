@@ -585,12 +585,11 @@ export const Scrubber = ScrubberDef.make({
                   tick,
                 ]
           }),
-          onScreen(head)
-            ? h.div
-                .attr('id', id('replay-playhead'))
-                .class(styles.playhead)
-                .style({ left: place(head) })
-            : null,
+          onScreen(head) &&
+            h.div
+              .attr('id', id('replay-playhead'))
+              .class(styles.playhead)
+              .style({ left: place(head) }),
           // A recording's waypoints have no clock: its range is one step per waypoint, a thread's is its time rail.
           h.input
             .attrs({
@@ -640,16 +639,15 @@ export const Scrubber = ScrubberDef.make({
               .class(classes(styles.button, styles.transport))
               .children(h.span.class(classes(iconMasks.chevron, styles.phoneGlyph)).attr('aria-hidden', 'true'), h.span.class(styles.deskWord).children('›')),
           ),
-          current === undefined
-            ? null
-            : h.span
-                .attrs({ id: id('replay-time'), 'aria-hidden': 'true' })
-                .class(styles.time)
-                .children(
-                  props.timeline
-                    ? `${shortClock(current.at)} · ${String(index + 1)}/${String(props.markers.length)}`
-                    : `${String(index + 1)}/${String(props.markers.length)}`,
-                ),
+          current !== undefined &&
+            h.span
+              .attrs({ id: id('replay-time'), 'aria-hidden': 'true' })
+              .class(styles.time)
+              .children(
+                props.timeline
+                  ? `${shortClock(current.at)} · ${String(index + 1)}/${String(props.markers.length)}`
+                  : `${String(index + 1)}/${String(props.markers.length)}`,
+              ),
           h.span
             .attrs({ id: id('replay-position'), 'aria-live': 'polite' })
             .class(styles.where)
@@ -677,20 +675,18 @@ export const Scrubber = ScrubberDef.make({
                   .children(h.span.class(iconMasks.settings).attr('aria-hidden', 'true')),
                 optionsSheet(),
               ]),
-          props.follow === null
-            ? null
-            : props.follow.detached
+          props.follow !== null &&
+            (props.follow.detached
               ? Button(h, { props: { type: 'button' }, onPress: emit(ScrubberEvents.Rejoined()) })
                   .attrs({ id: id('replay-rejoin') })
                   .class(styles.button)
                   .children(`Rejoin ${props.follow.name}`)
-              : h.span.attr('id', id('replay-following')).class(styles.follow).children(`Following ${props.follow.name}`),
-          props.timeline
-            ? Button(h, { props: { type: 'button' }, onPress: emit(ScrubberEvents.Closed()) })
-                .attrs({ id: id('replay-close'), 'aria-label': 'Back to live', 'data-tip': 'Back to live  Esc' })
-                .class(classes(styles.button, styles.live))
-                .children(h.span.class(styles.deskWord).children('Back to live'), h.span.class(styles.phoneGlyph).children('Live'))
-            : null,
+              : h.span.attr('id', id('replay-following')).class(styles.follow).children(`Following ${props.follow.name}`)),
+          props.timeline &&
+            Button(h, { props: { type: 'button' }, onPress: emit(ScrubberEvents.Closed()) })
+              .attrs({ id: id('replay-close'), 'aria-label': 'Back to live', 'data-tip': 'Back to live  Esc' })
+              .class(classes(styles.button, styles.live))
+              .children(h.span.class(styles.deskWord).children('Back to live'), h.span.class(styles.phoneGlyph).children('Live')),
         ),
       )
   },

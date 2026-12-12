@@ -343,23 +343,21 @@ export const TerminalNoDeps = TerminalDef.make({
       .attr('aria-label', 'Terminal')
       .class(styles.root)
       .children(
-        model.error === ''
-          ? null
-          : h.div
-              .attr('data-terminal-error', '')
-              .class(styles.status)
-              .children(PanelParts.error(h, refusalOf(model.error))),
-        model.restart === 'none'
-          ? null
-          : h.div.class(styles.status).children(
-              h.button
-                .attr('type', 'button')
-                .attr('data-terminal-action', 'restart-supervisor')
-                .class(buttonClasses.secondarySm)
-                .disabled(model.restart === 'restarting')
-                .on('click', TerminalMessage.PressedRestart())
-                .children(model.restart === 'restarting' ? 'Restarting supervisor…' : 'Restart supervisor'),
-            ),
+        model.error !== '' &&
+          h.div
+            .attr('data-terminal-error', '')
+            .class(styles.status)
+            .children(PanelParts.error(h, refusalOf(model.error))),
+        model.restart !== 'none' &&
+          h.div.class(styles.status).children(
+            h.button
+              .attr('type', 'button')
+              .attr('data-terminal-action', 'restart-supervisor')
+              .class(buttonClasses.secondarySm)
+              .disabled(model.restart === 'restarting')
+              .on('click', TerminalMessage.PressedRestart())
+              .children(model.restart === 'restarting' ? 'Restarting supervisor…' : 'Restart supervisor'),
+          ),
         model.name === ''
           ? // Busy while the shell opens; a refusal settles it, and the error above is the whole panel.
             model.error === ''
@@ -370,19 +368,18 @@ export const TerminalNoDeps = TerminalDef.make({
               .class(styles.screen)
               .attr('data-terminal-screen', model.name)
               .onMount(AttachTerminal({ name: model.name, run: model.run }).pipe(Mount.map(message => message))),
-        model.selection === ''
-          ? null
-          : h.div
-              .class(styles.bar)
-              .children(
-                h.button
-                  .attr('type', 'button')
-                  .attr('data-terminal-send', '')
-                  .class(buttonClasses.secondarySm)
-                  .attr('data-tip', 'Add to chat (⌘⇧E)')
-                  .on('click', TerminalMessage.RequestedSend())
-                  .children(`Add ${model.label} to chat`),
-              ),
+        model.selection !== '' &&
+          h.div
+            .class(styles.bar)
+            .children(
+              h.button
+                .attr('type', 'button')
+                .attr('data-terminal-send', '')
+                .class(buttonClasses.secondarySm)
+                .attr('data-tip', 'Add to chat (⌘⇧E)')
+                .on('click', TerminalMessage.RequestedSend())
+                .children(`Add ${model.label} to chat`),
+            ),
         model.ended === ''
           ? model.notice === ''
             ? null

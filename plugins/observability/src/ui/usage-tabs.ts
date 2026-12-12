@@ -175,71 +175,67 @@ const filterBar = (h: Html.H<UsageMsg>, model: UsageModel) =>
         marker: 'data-usage-range',
         onPick: range => UsageMessage.ChoseRange({ range }),
       }),
-      model.filters.range === 'custom'
-        ? h.span.class(styles.dates).children(
-            h.input
-              .attr('id', UsageUrl.scopedId(model.scope, 'usage-from'))
-              .attr('type', 'date')
-              .attr('aria-label', 'First day')
-              .class(styles.date)
-              .value(model.filters.from)
-              .on('input', ({ value }) => UsageMessage.ChoseDay({ edge: 'from', value })),
-            '–',
-            h.input
-              .attr('id', UsageUrl.scopedId(model.scope, 'usage-to'))
-              .attr('type', 'date')
-              .attr('aria-label', 'Last day')
-              .class(styles.date)
-              .value(model.filters.to)
-              .on('input', ({ value }) => UsageMessage.ChoseDay({ edge: 'to', value })),
-          )
-        : null,
-      model.tab === 'overview'
-        ? SelectField(h, {
-            key: 'grain',
-            props: {
-              id: UsageUrl.scopedId(model.scope, 'usage-grain'),
-              label: 'Grain',
-              value: model.filters.grain === '' ? 'auto' : model.filters.grain,
-              options: grainOptions,
-            },
-            onEmit: ({ value }) => {
-              const grain = pick(grainOptions, value, 'auto')
-              return UsageMessage.ChoseGrain({ grain: grain === 'auto' ? '' : grain })
-            },
-          })
-        : null,
-      model.tab === 'overview'
-        ? SelectField(h, {
-            key: 'group',
-            props: {
-              id: UsageUrl.scopedId(model.scope, 'usage-group'),
-              label: 'Group',
-              value: model.filters.group,
-              options: (['model', 'provider', 'account', 'project', 'purpose'] as const).map(group => ({
-                value: group,
-                label: `By ${UsageParts.dimensionLabels[group].toLowerCase()}`,
-              })),
-            },
-            onEmit: ({ value }) =>
-              UsageMessage.ChoseGroup({ group: value === 'provider' || value === 'account' || value === 'project' || value === 'purpose' ? value : 'model' }),
-          })
-        : null,
-      model.tab === 'tools'
-        ? null
-        : SelectField(h, {
-            key: 'purpose',
-            props: {
-              id: UsageUrl.scopedId(model.scope, 'usage-purpose'),
-              label: 'Purpose',
-              value: model.filters.purpose === '' ? 'all' : model.filters.purpose,
-              options: purposeOptions,
-            },
-            onEmit: ({ value }) => {
-              const purpose = pick(purposeOptions, value, 'all')
-              return UsageMessage.ChosePurpose({ purpose: purpose === 'all' ? '' : purpose })
-            },
-          }),
+      model.filters.range === 'custom' &&
+        h.span.class(styles.dates).children(
+          h.input
+            .attr('id', UsageUrl.scopedId(model.scope, 'usage-from'))
+            .attr('type', 'date')
+            .attr('aria-label', 'First day')
+            .class(styles.date)
+            .value(model.filters.from)
+            .on('input', ({ value }) => UsageMessage.ChoseDay({ edge: 'from', value })),
+          '–',
+          h.input
+            .attr('id', UsageUrl.scopedId(model.scope, 'usage-to'))
+            .attr('type', 'date')
+            .attr('aria-label', 'Last day')
+            .class(styles.date)
+            .value(model.filters.to)
+            .on('input', ({ value }) => UsageMessage.ChoseDay({ edge: 'to', value })),
+        ),
+      model.tab === 'overview' &&
+        SelectField(h, {
+          key: 'grain',
+          props: {
+            id: UsageUrl.scopedId(model.scope, 'usage-grain'),
+            label: 'Grain',
+            value: model.filters.grain === '' ? 'auto' : model.filters.grain,
+            options: grainOptions,
+          },
+          onEmit: ({ value }) => {
+            const grain = pick(grainOptions, value, 'auto')
+            return UsageMessage.ChoseGrain({ grain: grain === 'auto' ? '' : grain })
+          },
+        }),
+      model.tab === 'overview' &&
+        SelectField(h, {
+          key: 'group',
+          props: {
+            id: UsageUrl.scopedId(model.scope, 'usage-group'),
+            label: 'Group',
+            value: model.filters.group,
+            options: (['model', 'provider', 'account', 'project', 'purpose'] as const).map(group => ({
+              value: group,
+              label: `By ${UsageParts.dimensionLabels[group].toLowerCase()}`,
+            })),
+          },
+          onEmit: ({ value }) =>
+            UsageMessage.ChoseGroup({ group: value === 'provider' || value === 'account' || value === 'project' || value === 'purpose' ? value : 'model' }),
+        }),
+      model.tab !== 'tools' &&
+        SelectField(h, {
+          key: 'purpose',
+          props: {
+            id: UsageUrl.scopedId(model.scope, 'usage-purpose'),
+            label: 'Purpose',
+            value: model.filters.purpose === '' ? 'all' : model.filters.purpose,
+            options: purposeOptions,
+          },
+          onEmit: ({ value }) => {
+            const purpose = pick(purposeOptions, value, 'all')
+            return UsageMessage.ChosePurpose({ purpose: purpose === 'all' ? '' : purpose })
+          },
+        }),
     )
 
 /** A call's status, and the finish or failure reason under it (`tool-calls`, `rate-limited`). */
@@ -277,7 +273,7 @@ const sortHead = <Row>(h: Html.H<UsageMsg>, options: { readonly table: 'requests
         .attr('data-sort', column.key)
         .class(styles.sort, arrow === '' ? '' : styles.sorted)
         .on('click', UsageMessage.ChoseSort({ table: options.table, column: column.key }))
-        .children(column.label, arrow === '' ? null : arrow),
+        .children(column.label, arrow !== '' && arrow),
     )
 }
 
@@ -352,7 +348,7 @@ const requestsTab = (h: Html.H<UsageMsg>, model: UsageModel, requests: ReadonlyA
                                 .class(UsageParts.partStyles.link, styles.cellText)
                                 .on('click', UsageMessage.OpenedThread({ threadId: thread, title: UsageParts.threadName(model, thread) }))
                                 .children(UsageParts.threadName(model, thread)),
-                          entry.project === null ? null : h.span.class(styles.sub).children(UsageParts.nameOf('project', entry.project)),
+                          entry.project !== null && h.span.class(styles.sub).children(UsageParts.nameOf('project', entry.project)),
                         ),
                         num(h, UsageFormat.tokens(Math.max(0, entry.inputTokens - entry.cachedTokens))),
                         num(h, UsageFormat.tokens(entry.cachedTokens)),
@@ -364,21 +360,20 @@ const requestsTab = (h: Html.H<UsageMsg>, model: UsageModel, requests: ReadonlyA
                           .class(styles.td)
                           .children(
                             h.span.class(styles.status, status.tone).children(h.span.attr('aria-hidden', 'true').class(styles.dot), status.label),
-                            entry.reason === null ? null : h.span.class(styles.sub).children(entry.reason),
+                            entry.reason !== null && h.span.class(styles.sub).children(entry.reason),
                           ),
                       )
                   }),
                 ),
               ),
           ),
-      requests.length < matching
-        ? h.button
-            .attr('type', 'button')
-            .attr('id', 'usage-requests-more')
-            .class(panelClasses.chip, styles.more)
-            .on('click', UsageMessage.ShowMoreRequests())
-            .children(model.requestsLoading ? 'Loading…' : `Show more (${UsageFormat.count(matching - requests.length)} left)`)
-        : null,
+      requests.length < matching &&
+        h.button
+          .attr('type', 'button')
+          .attr('id', 'usage-requests-more')
+          .class(panelClasses.chip, styles.more)
+          .on('click', UsageMessage.ShowMoreRequests())
+          .children(model.requestsLoading ? 'Loading…' : `Show more (${UsageFormat.count(matching - requests.length)} left)`),
     )
 }
 
@@ -488,10 +483,10 @@ const accountCard = (
       h.div
         .class(styles.accountHead)
         .children(
-          brand === null ? null : BrandMarks.mark(h, { brand, size: 'md' }),
+          brand !== null && BrandMarks.mark(h, { brand, size: 'md' }),
           h.h2.class(styles.accountName).children(quota.name),
           h.span.class(panelClasses.chip).children(quota.plan ?? quota.kind),
-          quota.enabled ? null : h.span.class(panelClasses.chip).children('Disabled'),
+          !quota.enabled && h.span.class(panelClasses.chip).children('Disabled'),
         ),
       quota.state === 'known' && quota.windows.length > 0
         ? h.ul.class(styles.windows).children(

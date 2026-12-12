@@ -254,36 +254,34 @@ export const SubagentRowsNoDeps = Def.make({
         .attr('data-subagent-rows', String(model.link.running))
         .style({ display: 'contents' })
         .children(
-          working
-            ? h.button
-                .attr('type', 'button')
-                .class(styles.inline)
-                .attr('data-subagent-link', model.link.runId ?? '')
-                .attr('aria-label', `${linkLabel(model.link)}: show them in the thread`)
-                .on('click', SubagentRowsMessage.Pressed())
-                .children(h.span.children(linkLabel(model.link)), h.span.class(classes(stackIcons.external, styles.icon)).attr('aria-hidden', 'true'))
-            : null,
-          model.error === '' ? null : h.span.class(inlineError).attr('role', 'alert').attr('data-subagent-rows-error', '').children(model.error),
+          working &&
+            h.button
+              .attr('type', 'button')
+              .class(styles.inline)
+              .attr('data-subagent-link', model.link.runId ?? '')
+              .attr('aria-label', `${linkLabel(model.link)}: show them in the thread`)
+              .on('click', SubagentRowsMessage.Pressed())
+              .children(h.span.children(linkLabel(model.link)), h.span.class(classes(stackIcons.external, styles.icon)).attr('aria-hidden', 'true')),
+          model.error !== '' && h.span.class(inlineError).attr('role', 'alert').attr('data-subagent-rows-error', '').children(model.error),
         )
     return h.div.attr('data-subagent-rows', String(model.link.running)).children(
-      working
-        ? h.div
-            .class(classes(stackCard, stackRow.card))
-            .attr('data-dock-approval', model.link.waiting ? '' : undefined)
-            .children(
-              h.button
-                .attr('type', 'button')
-                .class(classes(styles.link, phoneTargets))
-                .attr('data-subagent-link', model.link.runId ?? '')
-                .attr('aria-label', `${linkLabel(model.link)}: show them in the thread`)
-                .on('click', SubagentRowsMessage.Pressed())
-                .children(
-                  h.span.class(styles.words).children(linkLabel(model.link)),
-                  h.span.class(classes(stackIcons.external, styles.icon)).attr('aria-hidden', 'true'),
-                ),
-            )
-        : null,
-      model.error === '' ? null : h.p.class(inlineError).attr('role', 'alert').attr('data-subagent-rows-error', '').children(model.error),
+      working &&
+        h.div
+          .class(classes(stackCard, stackRow.card))
+          .attr('data-dock-approval', model.link.waiting ? '' : undefined)
+          .children(
+            h.button
+              .attr('type', 'button')
+              .class(classes(styles.link, phoneTargets))
+              .attr('data-subagent-link', model.link.runId ?? '')
+              .attr('aria-label', `${linkLabel(model.link)}: show them in the thread`)
+              .on('click', SubagentRowsMessage.Pressed())
+              .children(
+                h.span.class(styles.words).children(linkLabel(model.link)),
+                h.span.class(classes(stackIcons.external, styles.icon)).attr('aria-hidden', 'true'),
+              ),
+          ),
+      model.error !== '' && h.p.class(inlineError).attr('role', 'alert').attr('data-subagent-rows-error', '').children(model.error),
     )
   },
 })

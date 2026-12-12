@@ -297,16 +297,11 @@ const rowView = (h: Html.H<typeof LandingFleetMessage.Type>, row: FleetRow, expa
                   .class(styles.meta)
                   .attr('data-fleet-meta', '')
                   .children(row.at ?? ''),
-                lane.empty
-                  ? null
-                  : h.span
-                      .class(styles.lane)
-                      .attr('data-fleet-lane', '')
-                      .children(
-                        '· ',
-                        lane.lane,
-                        lane.lander === null ? null : h.span.class(styles.host).children(lane.lane === null ? '' : ' · ', lane.lander),
-                      ),
+                !lane.empty &&
+                  h.span
+                    .class(styles.lane)
+                    .attr('data-fleet-lane', '')
+                    .children('· ', lane.lane, lane.lander !== null && h.span.class(styles.host).children(lane.lane === null ? '' : ' · ', lane.lander)),
               ),
           ),
           h.span
@@ -314,22 +309,21 @@ const rowView = (h: Html.H<typeof LandingFleetMessage.Type>, row: FleetRow, expa
             .attr('data-fleet-verdict', '')
             .children(
               verdict.label,
-              verdict.sha === null ? null : ' ',
-              verdict.sha === null ? null : h.span.class(styles.sha).children(verdict.sha),
-              row.status === 'refused' ? h.span.class(styles.caret, expanded ? styles.caretOpen : false).attr('aria-hidden', 'true') : null,
+              verdict.sha !== null && ' ',
+              verdict.sha !== null && h.span.class(styles.sha).children(verdict.sha),
+              row.status === 'refused' && h.span.class(styles.caret, expanded ? styles.caretOpen : false).attr('aria-hidden', 'true'),
             ),
-          check.short === ''
-            ? null
-            : h.div.class(styles.checkWrap).children(
-                h.button
-                  .attr('type', 'button')
-                  .attr('data-fleet-check', row.bookmark)
-                  .attr('aria-expanded', expanded ? 'true' : 'false')
-                  .attr('data-tip', check.full)
-                  .class(styles.check)
-                  .on('click', () => LandingFleetMessage.Toggled({ bookmark: row.bookmark }))
-                  .children(h.span.class(expanded ? styles.checkFull : styles.checkClip).children(expanded ? check.full : check.short)),
-              ),
+          check.short !== '' &&
+            h.div.class(styles.checkWrap).children(
+              h.button
+                .attr('type', 'button')
+                .attr('data-fleet-check', row.bookmark)
+                .attr('aria-expanded', expanded ? 'true' : 'false')
+                .attr('data-tip', check.full)
+                .class(styles.check)
+                .on('click', () => LandingFleetMessage.Toggled({ bookmark: row.bookmark }))
+                .children(h.span.class(expanded ? styles.checkFull : styles.checkClip).children(expanded ? check.full : check.short)),
+            ),
         ),
     )
 }
@@ -438,7 +432,7 @@ export const LandingFleetNoDeps = Def.make({
                   .class(panelClasses.titleRow, styles.titleRow)
                   .children(
                     h.h1.attr('data-panel-title', '').class(panelClasses.title).children('Fleet landing queue'),
-                    entries === null ? null : h.span.attr('data-panel-count', String(live)).class(panelClasses.count).children(String(live)),
+                    entries !== null && h.span.attr('data-panel-count', String(live)).class(panelClasses.count).children(String(live)),
                     h.button
                       .attr('type', 'button')
                       .attr('data-fleet-refresh', '')

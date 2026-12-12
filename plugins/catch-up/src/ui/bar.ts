@@ -195,33 +195,31 @@ export const CatchUpBarNoDeps = BarDef.make({
                 .children(
                   h.span.class(styles.label).children('Since you left'),
                   ` · ${recapFacts(recap).join(' · ')}`,
-                  status === '' ? null : h.span.children(' · ', h.span.class(statusClass[recap.status]).children(status)),
-                  running === '' ? null : h.span.attr('data-catch-up', 'still-running').children(` · ${running}`),
-                  recap.lastAnswer === '' ? null : h.span.children(' — ', h.span.class(styles.answer).children(recap.lastAnswer)),
+                  status !== '' && h.span.children(' · ', h.span.class(statusClass[recap.status]).children(status)),
+                  running !== '' && h.span.attr('data-catch-up', 'still-running').children(` · ${running}`),
+                  recap.lastAnswer !== '' && h.span.children(' — ', h.span.class(styles.answer).children(recap.lastAnswer)),
                 ),
               h.span
                 .class(styles.actions)
                 .children(
-                  model.dividerAbove
-                    ? h.button
-                        .key('new')
-                        .attr('type', 'button')
-                        .attr('data-catch-up', 'new')
-                        .attr('aria-keyshortcuts', 'J')
-                        .attr('data-tip', 'Back to the first new message (J)')
-                        .class(`${buttonClasses.ghostSm} ${styles.touch}`)
-                        .on('click', BarMessage.PressedNew())
-                        .children('New', h.span.class(styles.key).attr('aria-hidden', 'true').children('J'))
-                    : null,
-                  model.atBottom
-                    ? null
-                    : h.button
-                        .key('latest')
-                        .attr('type', 'button')
-                        .attr('data-catch-up', 'latest')
-                        .class(`${buttonClasses.ghostSm} ${styles.touch}`)
-                        .on('click', BarMessage.PressedLatest())
-                        .children('Jump to latest'),
+                  model.dividerAbove &&
+                    h.button
+                      .key('new')
+                      .attr('type', 'button')
+                      .attr('data-catch-up', 'new')
+                      .attr('aria-keyshortcuts', 'J')
+                      .attr('data-tip', 'Back to the first new message (J)')
+                      .class(`${buttonClasses.ghostSm} ${styles.touch}`)
+                      .on('click', BarMessage.PressedNew())
+                      .children('New', h.span.class(styles.key).attr('aria-hidden', 'true').children('J')),
+                  !model.atBottom &&
+                    h.button
+                      .key('latest')
+                      .attr('type', 'button')
+                      .attr('data-catch-up', 'latest')
+                      .class(`${buttonClasses.ghostSm} ${styles.touch}`)
+                      .on('click', BarMessage.PressedLatest())
+                      .children('Jump to latest'),
                   h.button
                     .key('dismiss')
                     .attr('type', 'button')

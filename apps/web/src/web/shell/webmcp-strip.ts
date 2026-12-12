@@ -217,31 +217,29 @@ export const WebMcpStrip = WebMcpStripDef.make({
             .class(classes(buttonClasses.ghostSm, styles.statusIcon))
             .on('click', WebMcpStripMessage.ChipPressed())
             .children(glyph(h, 'bot')),
-          props.menuOpen
-            ? h.div
-                .class(styles.popover)
-                .attr('data-webmcp-chip-menu', '')
-                .children(
+          props.menuOpen &&
+            h.div
+              .class(styles.popover)
+              .attr('data-webmcp-chip-menu', '')
+              .children(
+                h.button
+                  .attr('type', 'button')
+                  .class(classes(buttonClasses.ghostSm, styles.entry))
+                  .on('click', WebMcpStripMessage.ShowPressed())
+                  .children('Show the strip'),
+                props.auto &&
                   h.button
                     .attr('type', 'button')
+                    .attr('data-webmcp-auto-off', '')
                     .class(classes(buttonClasses.ghostSm, styles.entry))
-                    .on('click', WebMcpStripMessage.ShowPressed())
-                    .children('Show the strip'),
-                  props.auto
-                    ? h.button
-                        .attr('type', 'button')
-                        .attr('data-webmcp-auto-off', '')
-                        .class(classes(buttonClasses.ghostSm, styles.entry))
-                        .on('click', WebMcpStripMessage.AutoPairOffPressed())
-                        .children('Turn off auto-pair')
-                    : null,
-                  h.button
-                    .attr('type', 'button')
-                    .class(classes(buttonClasses.ghostSm, styles.entry))
-                    .on('click', WebMcpStripMessage.EndPressed())
-                    .children('Revoke WebMCP'),
-                )
-            : null,
+                    .on('click', WebMcpStripMessage.AutoPairOffPressed())
+                    .children('Turn off auto-pair'),
+                h.button
+                  .attr('type', 'button')
+                  .class(classes(buttonClasses.ghostSm, styles.entry))
+                  .on('click', WebMcpStripMessage.EndPressed())
+                  .children('Revoke WebMCP'),
+              ),
         )
     return h.div
       .class(styles.strip)
@@ -251,7 +249,7 @@ export const WebMcpStrip = WebMcpStripDef.make({
       .children(
         h.span.attr('data-tip', pairing.origin).class(styles.glyph).children(glyph(h, 'bot')),
         h.span.class(styles.sentence).children(model.revealId ? 'Copy the pairing id:' : props.phone ? 'Agent paired' : 'An agent can drive this page'),
-        props.phone || model.revealId ? null : h.span.class(styles.who).attr('data-webmcp-participant', '').children(`· ${pairing.participant}`),
+        !(props.phone || model.revealId) && h.span.class(styles.who).attr('data-webmcp-participant', '').children(`· ${pairing.participant}`),
         h.code
           .attr('id', 'webmcp-pairing-id')
           .class(model.revealId ? styles.id : srOnly)

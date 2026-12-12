@@ -658,16 +658,9 @@ const personRow = (
     .attr('data-role', row.role)
     .children(
       h.span.class(classes(styles.tile, styles.person)).attr('aria-hidden', 'true').children(initials(row.label)),
-      h.span
-        .class(styles.who)
-        .children(h.span.class(styles.name).children(row.label), row.facts === '' ? null : h.span.class(styles.facts).children(row.facts)),
-      row.needsApproval
-        ? h.span
-            .class(styles.badge)
-            .attr('data-share', 'needs-approval')
-            .attr('data-tip', 'Their agent’s changes wait for the owner')
-            .children('Needs approval')
-        : null,
+      h.span.class(styles.who).children(h.span.class(styles.name).children(row.label), row.facts !== '' && h.span.class(styles.facts).children(row.facts)),
+      row.needsApproval &&
+        h.span.class(styles.badge).attr('data-share', 'needs-approval').attr('data-tip', 'Their agent’s changes wait for the owner').children('Needs approval'),
       row.control,
     )
 
@@ -730,15 +723,14 @@ const reachRow = (h: Html.H<ShareMessage>, model: Model, sharing: boolean) => {
           .attr('data-share', 'reach-error')
           .children(
             h.span.class(styles.error).children(model.reachError),
-            model.reachLink === null
-              ? null
-              : h.a
-                  .class(buttonClasses.secondarySm)
-                  .attr('href', model.reachLink)
-                  .attr('target', '_blank')
-                  .attr('rel', 'noopener noreferrer')
-                  .attr('data-share', 'allow-funnel')
-                  .children('Allow Funnel'),
+            model.reachLink !== null &&
+              h.a
+                .class(buttonClasses.secondarySm)
+                .attr('href', model.reachLink)
+                .attr('target', '_blank')
+                .attr('rel', 'noopener noreferrer')
+                .attr('data-share', 'allow-funnel')
+                .children('Allow Funnel'),
           )
   if (reach.running && reach.origin !== null)
     return h.div.class(styles.section).children(
@@ -783,28 +775,26 @@ const reachRow = (h: Html.H<ShareMessage>, model: Model, sharing: boolean) => {
         h.span
           .class(styles.who)
           .children(h.span.class(styles.name).children('Make reachable from the internet'), h.span.class(styles.wrapFacts).children(facts)),
-        reach.usable.length > 1
-          ? SelectField(h, {
-              key: 'reach-provider',
-              props: {
-                id: 'share-reach-provider',
-                label: 'Which tunnel',
-                value: reach.provider,
-                disabled: model.reaching,
-                options: reach.usable.map(id => ({ value: id, label: id === 'tailscale-funnel' ? 'Funnel' : 'Cloudflare' })),
-              },
-              onEmit: ({ value }) => ShareMessage.PickedProvider({ value }),
-            })
-          : null,
-        picked !== null
-          ? h.button
-              .attr('type', 'button')
-              .class(buttonClasses.secondarySm)
-              .attr('data-share', 'make-reachable')
-              .disabled(model.reaching)
-              .on('click', ShareMessage.ClickedReach())
-              .children(model.reaching ? 'Turning on…' : 'Turn on')
-          : null,
+        reach.usable.length > 1 &&
+          SelectField(h, {
+            key: 'reach-provider',
+            props: {
+              id: 'share-reach-provider',
+              label: 'Which tunnel',
+              value: reach.provider,
+              disabled: model.reaching,
+              options: reach.usable.map(id => ({ value: id, label: id === 'tailscale-funnel' ? 'Funnel' : 'Cloudflare' })),
+            },
+            onEmit: ({ value }) => ShareMessage.PickedProvider({ value }),
+          }),
+        picked !== null &&
+          h.button
+            .attr('type', 'button')
+            .class(buttonClasses.secondarySm)
+            .attr('data-share', 'make-reachable')
+            .disabled(model.reaching)
+            .on('click', ShareMessage.ClickedReach())
+            .children(model.reaching ? 'Turning on…' : 'Turn on'),
       ),
     failed,
   )
@@ -908,32 +898,30 @@ const sheetView = (h: Html.H<ShareMessage>, model: Model, access: typeof ThreadA
                   },
                   onEmit: ({ value }) => ShareMessage.PickedGeneral({ value }),
                 }),
-                link === undefined
-                  ? null
-                  : SelectField(h, {
-                      key: 'general-role',
-                      props: {
-                        id: 'share-general-role',
-                        label: 'What anyone with the link can do',
-                        value: choiceOf(linkRights),
-                        disabled: model.busy,
-                        options: [...roleOptions],
-                      },
-                      onEmit: ({ value }) => ShareMessage.PickedGeneralRole({ value }),
-                    }),
+                link !== undefined &&
+                  SelectField(h, {
+                    key: 'general-role',
+                    props: {
+                      id: 'share-general-role',
+                      label: 'What anyone with the link can do',
+                      value: choiceOf(linkRights),
+                      disabled: model.busy,
+                      options: [...roleOptions],
+                    },
+                    onEmit: ({ value }) => ShareMessage.PickedGeneralRole({ value }),
+                  }),
               ),
               h.span.class(styles.generalFacts).children(
                 h.span.class(styles.facts).children(generalFacts),
                 // D43: a new code for the link for anyone, which signs out everyone who joined through the old one.
-                link === undefined
-                  ? null
-                  : h.button
-                      .attr('type', 'button')
-                      .class(buttonClasses.ghostSm)
-                      .attr('data-share', 'reset-link')
-                      .disabled(model.busy)
-                      .on('click', ShareMessage.ClickedReset())
-                      .children('Reset link'),
+                link !== undefined &&
+                  h.button
+                    .attr('type', 'button')
+                    .class(buttonClasses.ghostSm)
+                    .attr('data-share', 'reset-link')
+                    .disabled(model.busy)
+                    .on('click', ShareMessage.ClickedReset())
+                    .children('Reset link'),
               ),
             ),
           ),
@@ -942,17 +930,16 @@ const sheetView = (h: Html.H<ShareMessage>, model: Model, access: typeof ThreadA
       h.section.class(styles.section).children(
         h.h3.class(styles.label).children('People with access'),
         h.ul.class(styles.list).children(
-          access.createdBy === null
-            ? null
-            : personRow(h, {
-                key: access.createdBy,
-                attr: 'data-share-person',
-                label: ownerName,
-                facts: '',
-                needsApproval: false,
-                role: 'owner',
-                control: h.span.class(styles.fixed).children('Owner'),
-              }),
+          access.createdBy !== null &&
+            personRow(h, {
+              key: access.createdBy,
+              attr: 'data-share-person',
+              label: ownerName,
+              facts: '',
+              needsApproval: false,
+              role: 'owner',
+              control: h.span.class(styles.fixed).children('Owner'),
+            }),
           ...people.map(grant => {
             const label = model.names[grant.participant] ?? grant.participant
             const managing = grant.rights.includes('manage')
@@ -987,16 +974,15 @@ const sheetView = (h: Html.H<ShareMessage>, model: Model, access: typeof ThreadA
               role: choiceOf(grantOf(invite)),
               control: h.span.class(styles.controls).children(
                 // D43: a person who has not joined yet keeps a link to send again, copied from the server's.
-                model.links[invite.id] === undefined || invite.status !== 'pending'
-                  ? null
-                  : h.button
-                      .attr('type', 'button')
-                      .class(buttonClasses.iconSm)
-                      .attr('data-share', 'copy-invite')
-                      .attr('aria-label', model.copiedInvite === invite.id ? `Copied ${label}'s link` : `Copy ${label}'s link`)
-                      .attr('data-tip', model.copiedInvite === invite.id ? 'Copied' : 'Copy their link')
-                      .on('click', ShareMessage.ClickedCopyInvite({ id: invite.id }))
-                      .children(h.span.class(model.copiedInvite === invite.id ? iconMasks.check : iconMasks.copy).attr('aria-hidden', 'true')),
+                !(model.links[invite.id] === undefined || invite.status !== 'pending') &&
+                  h.button
+                    .attr('type', 'button')
+                    .class(buttonClasses.iconSm)
+                    .attr('data-share', 'copy-invite')
+                    .attr('aria-label', model.copiedInvite === invite.id ? `Copied ${label}'s link` : `Copy ${label}'s link`)
+                    .attr('data-tip', model.copiedInvite === invite.id ? 'Copied' : 'Copy their link')
+                    .on('click', ShareMessage.ClickedCopyInvite({ id: invite.id }))
+                    .children(h.span.class(model.copiedInvite === invite.id ? iconMasks.check : iconMasks.copy).attr('aria-hidden', 'true')),
                 roleSelect(h, {
                   id: invite.id,
                   label,
@@ -1011,8 +997,8 @@ const sheetView = (h: Html.H<ShareMessage>, model: Model, access: typeof ThreadA
           }),
         ),
       ),
-      model.error === '' ? null : h.p.class(styles.error).attr('role', 'alert').children(model.error),
-      model.notice === '' ? null : h.p.class(styles.note).attr('data-share', 'notice').attr('role', 'status').children(model.notice),
+      model.error !== '' && h.p.class(styles.error).attr('role', 'alert').children(model.error),
+      model.notice !== '' && h.p.class(styles.note).attr('data-share', 'notice').attr('role', 'status').children(model.notice),
       qrView(h, model, 'link'),
     ),
     // Docs' foot: what the sheet adds up to on the left (who needs approval, Change), Copy link on the right — one row,
@@ -1034,17 +1020,16 @@ const sheetView = (h: Html.H<ShareMessage>, model: Model, access: typeof ThreadA
               .children('Change'),
           ),
         h.span.class(styles.footActions).children(
-          linkInHand === null
-            ? null
-            : h.button
-                .attr('type', 'button')
-                .class(buttonClasses.iconSm)
-                .attr('data-share', 'qr')
-                .attr('aria-label', 'QR code of the link')
-                .attr('data-tip', 'QR code of the link')
-                .attr('aria-pressed', model.qrOpen && model.qrFrom === 'link' ? 'true' : 'false')
-                .on('click', ShareMessage.ToggledQr({ from: 'link' }))
-                .children(h.span.class(iconMasks.qr).attr('aria-hidden', 'true')),
+          linkInHand !== null &&
+            h.button
+              .attr('type', 'button')
+              .class(buttonClasses.iconSm)
+              .attr('data-share', 'qr')
+              .attr('aria-label', 'QR code of the link')
+              .attr('data-tip', 'QR code of the link')
+              .attr('aria-pressed', model.qrOpen && model.qrFrom === 'link' ? 'true' : 'false')
+              .on('click', ShareMessage.ToggledQr({ from: 'link' }))
+              .children(h.span.class(iconMasks.qr).attr('aria-hidden', 'true')),
           h.button
             .attr('type', 'button')
             .class(buttonClasses.secondarySm)
@@ -1261,18 +1246,17 @@ export const shareComponent = Html.component({ name: 'Share', model: Model, mess
               .attr('aria-label', 'Share')
               .children(h.span.class(classes(headerChip.icon, iconMasks.users)).attr('aria-hidden', 'true'), h.span.class(headerChip.label).children('Share')),
           }),
-          portal === undefined || !model.open
-            ? null
-            : portal.children(
-                popover.backdrop(h.div.class(anchoredPanel.layer)),
-                popover.positioner(h.div).children(
-                  popover
-                    .popup(h.div.class(classes(anchoredPanel.popup, phoneTargets)))
-                    .attr('data-share', 'sheet')
-                    .attr('aria-label', 'Share this thread')
-                    .children(...sheetView(h, model, access)),
-                ),
+          !(portal === undefined || !model.open) &&
+            portal.children(
+              popover.backdrop(h.div.class(anchoredPanel.layer)),
+              popover.positioner(h.div).children(
+                popover
+                  .popup(h.div.class(classes(anchoredPanel.popup, phoneTargets)))
+                  .attr('data-share', 'sheet')
+                  .attr('aria-label', 'Share this thread')
+                  .children(...sheetView(h, model, access)),
               ),
+            ),
         )
       },
     })

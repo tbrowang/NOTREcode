@@ -173,11 +173,10 @@ export const RowSubagentsNoDeps = Def.make({
                 .children(
                   glyphOf(h, row),
                   h.span.class(truncate).children(row.name),
-                  row.model === null
-                    ? null
-                    : h.span
-                        .class(styles.model)
-                        .children(providerIcon(h, { agent: '', provider: '', model: row.model }), h.span.class(truncate).children(row.model)),
+                  row.model !== null &&
+                    h.span
+                      .class(styles.model)
+                      .children(providerIcon(h, { agent: '', provider: '', model: row.model }), h.span.class(truncate).children(row.model)),
                 ),
             ),
           ),
@@ -197,7 +196,7 @@ export const RowSubagentsNoDeps = Def.make({
               .on('click', RowSubagentsMessage.Toggled())
               .children(`Show less · ${String(finished)} finished`)
           : null,
-      model.error === '' ? null : h.p.class(inlineError).attr('role', 'alert').children(model.error),
+      model.error !== '' && h.p.class(inlineError).attr('role', 'alert').children(model.error),
     )
   },
 })

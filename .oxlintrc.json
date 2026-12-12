@@ -12,6 +12,10 @@
     {
       "name": "notrecode",
       "specifier": "./tooling/antislop/notrecode/index.mjs"
+    },
+    {
+      "name": "effect-traits-ui",
+      "specifier": "./tooling/antislop/effect-traits/index.mjs"
     }
   ],
   "categories": {
@@ -20,6 +24,7 @@
   "rules": {
     "antislop/no-chained-type-assertions": "error",
     "antislop/no-broad-object-parameters": "error",
+    "effect-traits-ui/render-optional-children-with-and": "warn",
     "antislop/no-conditional-empty-object-spread": "warn",
     "antislop/no-known-value-widening": "warn",
     "antislop/no-export-bag": [

@@ -162,7 +162,7 @@ const modelLine = PanelDef.fragment((h, model: PanelModel, settings: AccountMode
           .on('click', PanelMessage.ToggledFavorite({ model: row.id, favorite: !row.favorite }))
           .children(row.favorite ? '★' : '☆'),
       ),
-      h.td.class(styles.td).children(h.span.class(styles.model).children(row.id), row.custom ? h.span.class(styles.muted).children(' · Custom') : null),
+      h.td.class(styles.td).children(h.span.class(styles.model).children(row.id), row.custom && h.span.class(styles.muted).children(' · Custom')),
       h.td.class(styles.td).children(effortCell(h, model, row)),
       h.td.class(styles.td).children(windowCell(h, model, row)),
       h.td.class(styles.td).children(
@@ -178,14 +178,13 @@ const modelLine = PanelDef.fragment((h, model: PanelModel, settings: AccountMode
             .children(row.shown ? '✓' : ''),
         ),
       ),
-      settings.inherit
-        ? null
-        : h.td.class(styles.td).children(
-            h.span
-              .class(styles.pill)
-              .attr('data-source', row.overridden ? 'overridden' : 'inherited')
-              .children(row.overridden ? 'Overridden' : 'Inherited'),
-          ),
+      !settings.inherit &&
+        h.td.class(styles.td).children(
+          h.span
+            .class(styles.pill)
+            .attr('data-source', row.overridden ? 'overridden' : 'inherited')
+            .children(row.overridden ? 'Overridden' : 'Inherited'),
+        ),
       h.td.class(styles.td).children(
         h.button
           .attr('type', 'button')
@@ -208,28 +207,26 @@ const recoveryView = (h: H, model: PanelModel, entries: ReadonlyArray<RecoveryEn
       .class(buttonClasses.ghostSm)
       .on('click', PanelMessage.ToggledRecovery())
       .children(`${model.recoveryOpen ? '▾' : '▸'} Quota recovery`),
-    model.recoveryOpen
-      ? h.div.class(styles.recovery).children(
-          entries.length === 0 ? h.p.class(panelStyles.note).children('Routing uses this account now: nothing to recover.') : null,
-          ...entries.map(entry =>
-            h.div
-              .key(entry.account)
-              .class(panelStyles.row)
-              .attr('data-recovery-entry', entry.state)
-              .children(
-                h.p.class(panelStyles.note).children(`${entry.reason}. ${entry.hint}`),
-                entry.state === 'exhausted'
-                  ? h.button
-                      .attr('type', 'button')
-                      .attr('data-lift-hold', entry.account)
-                      .class(buttonClasses.secondarySm)
-                      .on('click', PanelMessage.PressedLiftHold({ account: entry.account }))
-                      .children('Lift the hold')
-                  : null,
-              ),
-          ),
-        )
-      : null,
+    model.recoveryOpen &&
+      h.div.class(styles.recovery).children(
+        entries.length === 0 && h.p.class(panelStyles.note).children('Routing uses this account now: nothing to recover.'),
+        ...entries.map(entry =>
+          h.div
+            .key(entry.account)
+            .class(panelStyles.row)
+            .attr('data-recovery-entry', entry.state)
+            .children(
+              h.p.class(panelStyles.note).children(`${entry.reason}. ${entry.hint}`),
+              entry.state === 'exhausted' &&
+                h.button
+                  .attr('type', 'button')
+                  .attr('data-lift-hold', entry.account)
+                  .class(buttonClasses.secondarySm)
+                  .on('click', PanelMessage.PressedLiftHold({ account: entry.account }))
+                  .children('Lift the hold'),
+            ),
+        ),
+      ),
   )
 
 export const modelsTab = PanelDef.fragment((h, model: PanelModel, account: string) => {
@@ -280,28 +277,26 @@ export const modelsTab = PanelDef.fragment((h, model: PanelModel, account: strin
                     h.th.class(styles.th).children('Reasoning effort'),
                     h.th.class(styles.th).children('Context window'),
                     h.th.class(styles.th).children('Show'),
-                    settings.inherit ? null : h.th.class(styles.th).children('Source'),
+                    !settings.inherit && h.th.class(styles.th).children('Source'),
                     h.th.class(styles.th).attr('aria-label', 'Actions'),
                   ),
                 ),
                 h.tbody.children(...visible.map(row => modelLine(h, model, settings, row))),
               ),
           ),
-        matching.length > foldAfter
-          ? h.button
-              .attr('type', 'button')
-              .attr('data-model-fold', '')
-              .attr('aria-expanded', String(model.expanded))
-              .class(styles.fold)
-              .on('click', PanelMessage.ToggledFold())
-              .children(model.expanded ? '▾ Show fewer models' : `▸ Show ${matching.length - foldAfter} more models`)
-          : null,
-        matching.length === 0
-          ? h.p
-              .class(panelStyles.empty)
-              .attr('data-models-empty', '')
-              .children(settings.models.length === 0 ? 'No models returned yet. Sign in, then refresh the provider catalog.' : 'No models match this search.')
-          : null,
+        matching.length > foldAfter &&
+          h.button
+            .attr('type', 'button')
+            .attr('data-model-fold', '')
+            .attr('aria-expanded', String(model.expanded))
+            .class(styles.fold)
+            .on('click', PanelMessage.ToggledFold())
+            .children(model.expanded ? '▾ Show fewer models' : `▸ Show ${matching.length - foldAfter} more models`),
+        matching.length === 0 &&
+          h.p
+            .class(panelStyles.empty)
+            .attr('data-models-empty', '')
+            .children(settings.models.length === 0 ? 'No models returned yet. Sign in, then refresh the provider catalog.' : 'No models match this search.'),
       ),
       h.div.class(styles.foot).children(
         h.button
@@ -323,27 +318,26 @@ export const modelsTab = PanelDef.fragment((h, model: PanelModel, account: strin
             .children('Model actions ⌄'),
         ),
       ),
-      model.addingModel
-        ? h.div.class(styles.add).children(
-            h.input
-              .attr('type', 'text')
-              .attr('aria-label', 'Additional model ID')
-              .attr('placeholder', 'provider/model-id')
-              .attr('maxlength', '120')
-              .attr('data-custom-model', '')
-              .class(panelStyles.search)
-              .value(model.customModel)
-              .on('input', ({ value }) => PanelMessage.TypedCustomModel({ value }))
-              .on('keydown', ({ key }) => (key === 'Enter' ? PanelMessage.SubmittedCustomModel() : undefined)),
-            h.button
-              .attr('type', 'button')
-              .attr('data-custom-model-add', '')
-              .attr('disabled', model.customModel.trim() === '' ? '' : undefined)
-              .class(buttonClasses.secondarySm)
-              .on('click', PanelMessage.SubmittedCustomModel())
-              .children('Add model'),
-          )
-        : null,
+      model.addingModel &&
+        h.div.class(styles.add).children(
+          h.input
+            .attr('type', 'text')
+            .attr('aria-label', 'Additional model ID')
+            .attr('placeholder', 'provider/model-id')
+            .attr('maxlength', '120')
+            .attr('data-custom-model', '')
+            .class(panelStyles.search)
+            .value(model.customModel)
+            .on('input', ({ value }) => PanelMessage.TypedCustomModel({ value }))
+            .on('keydown', ({ key }) => (key === 'Enter' ? PanelMessage.SubmittedCustomModel() : undefined)),
+          h.button
+            .attr('type', 'button')
+            .attr('data-custom-model-add', '')
+            .attr('disabled', model.customModel.trim() === '' ? '' : undefined)
+            .class(buttonClasses.secondarySm)
+            .on('click', PanelMessage.SubmittedCustomModel())
+            .children('Add model'),
+        ),
       h.p.class(panelStyles.note).attr('data-models-catalog', settings.catalog.state).children(settings.catalog.detail),
       h.div.class(panelStyles.row).children(
         h.button

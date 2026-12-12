@@ -150,40 +150,39 @@ const view = <Msg>(
             .class(styles.titleRow)
             .children(
               h.h2.class(styles.name).children(manifest.name ?? 'Unnamed package'),
-              manifest.version === undefined ? null : h.span.attr('data-files-package-version', '').class(styles.version).children(manifest.version),
-              manifest.license === undefined ? null : h.span.class(styles.license).children(manifest.license),
+              manifest.version !== undefined && h.span.attr('data-files-package-version', '').class(styles.version).children(manifest.version),
+              manifest.license !== undefined && h.span.class(styles.license).children(manifest.license),
             ),
-          manifest.description === undefined ? null : h.p.class(styles.description).children(manifest.description),
+          manifest.description !== undefined && h.p.class(styles.description).children(manifest.description),
         ),
-      scripts.length === 0
-        ? null
-        : h.section
-            .attr('aria-label', 'Scripts')
-            .class(styles.section)
-            .children(
-              h.h3.class(styles.sectionTitle).children('Scripts', h.span.class(styles.count).children(String(scripts.length))),
-              h.ul.class(styles.list).children(
-                ...scripts.map(([name, command]) => {
-                  const typed = scriptCommand({ manager, folder: input.folder, script: name })
-                  return h.li
-                    .key(name)
-                    .attr('data-files-script', name)
-                    .class(styles.script)
-                    .children(
-                      h.span.class(classes(styles.scriptName, truncate)).children(name),
-                      h.span.attr('data-tip', command).class(classes(styles.scriptCommand, truncate)).children(command),
-                      h.button
-                        .attr('type', 'button')
-                        .attr('data-files-run', name)
-                        .attr('aria-label', `Run ${name} in a terminal`)
-                        .attr('data-tip', typed)
-                        .class(classes(buttonClasses.ghostSm, styles.run))
-                        .on('click', input.run(typed))
-                        .children(h.span.attr('aria-hidden', 'true').class(iconMasks.play), 'Run'),
-                    )
-                }),
-              ),
+      scripts.length !== 0 &&
+        h.section
+          .attr('aria-label', 'Scripts')
+          .class(styles.section)
+          .children(
+            h.h3.class(styles.sectionTitle).children('Scripts', h.span.class(styles.count).children(String(scripts.length))),
+            h.ul.class(styles.list).children(
+              ...scripts.map(([name, command]) => {
+                const typed = scriptCommand({ manager, folder: input.folder, script: name })
+                return h.li
+                  .key(name)
+                  .attr('data-files-script', name)
+                  .class(styles.script)
+                  .children(
+                    h.span.class(classes(styles.scriptName, truncate)).children(name),
+                    h.span.attr('data-tip', command).class(classes(styles.scriptCommand, truncate)).children(command),
+                    h.button
+                      .attr('type', 'button')
+                      .attr('data-files-run', name)
+                      .attr('aria-label', `Run ${name} in a terminal`)
+                      .attr('data-tip', typed)
+                      .class(classes(buttonClasses.ghostSm, styles.run))
+                      .on('click', input.run(typed))
+                      .children(h.span.attr('aria-hidden', 'true').class(iconMasks.play), 'Run'),
+                  )
+              }),
             ),
+          ),
       ...dependencyFields.map(([field, title]) => {
         const rows = sorted(manifest[field])
         if (rows.length === 0) return null

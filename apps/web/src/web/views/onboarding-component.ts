@@ -780,7 +780,7 @@ const manyView = (h: H, options: { readonly id: string; readonly key: string; re
               .class(styles.manyText)
               .children(
                 h.span.class(styles.manyName).children(label?.label ?? choice),
-                label?.detail === null || label?.detail === undefined ? null : h.span.class(styles.manyDetail).children(label.detail),
+                !(label?.detail === null || label?.detail === undefined) && h.span.class(styles.manyDetail).children(label.detail),
               ),
           )
       }),
@@ -820,7 +820,7 @@ const oneView = (h: H, options: { readonly id: string; readonly key: string; rea
               .class(styles.manyText)
               .children(
                 h.span.class(styles.manyName).children(label?.label ?? choice),
-                label?.detail === null || label?.detail === undefined ? null : h.span.class(styles.manyDetail).children(label.detail),
+                !(label?.detail === null || label?.detail === undefined) && h.span.class(styles.manyDetail).children(label.detail),
               ),
           )
       }),
@@ -986,7 +986,7 @@ const stepView = (model: Model, step: Step, h: H) => {
             h.span.attr('aria-hidden', 'true').class(marks[step.status]).children(glyph[step.status]),
             h.span.class(styles.stepTitle).children(step.title),
           ),
-        open ? h.div.class(styles.details).children(...stepDetails(model, step, h)) : null,
+        open && h.div.class(styles.details).children(...stepDetails(model, step, h)),
       ),
     )
 }
@@ -1044,15 +1044,15 @@ const screenView = (model: Model, step: Step, h: H, position: { readonly index: 
           h.div.class(styles.screenBody).children(
             ...stepDetails(model, step, h),
             // An account step's form is the Accounts view: Skip stays on the screen as on every other one.
-            accountsSteps.has(key) && step.status === 'todo'
-              ? Button(h, {
-                  props: { type: 'button', disabled: model.running !== '' },
-                  onPress: OnboardingMessage.Skipped({ plugin: step.plugin, step: step.id, skipped: true }),
-                })
-                  .attr('id', `onboarding-skip-${step.plugin}-${step.id}`)
-                  .class(`${buttonClasses.ghostSm} ${styles.screenSkip}`)
-                  .children('Skip')
-              : null,
+            accountsSteps.has(key) &&
+              step.status === 'todo' &&
+              Button(h, {
+                props: { type: 'button', disabled: model.running !== '' },
+                onPress: OnboardingMessage.Skipped({ plugin: step.plugin, step: step.id, skipped: true }),
+              })
+                .attr('id', `onboarding-skip-${step.plugin}-${step.id}`)
+                .class(`${buttonClasses.ghostSm} ${styles.screenSkip}`)
+                .children('Skip'),
           ),
         ),
     )
@@ -1160,16 +1160,15 @@ const stepScreen = (h: H, model: Model, step: Step, inline = false) => {
       : [
           h.div.class(styles.prompts).children(
             ...promptsView(model, step, h),
-            inline
-              ? Button(h, {
-                  props: { type: 'button', disabled: model.running !== '' },
-                  onPress: OnboardingMessage.Ran({ plugin: step.plugin, step: step.id }),
-                })
-                  .attr('id', `onboarding-run-${step.plugin}-${step.id}`)
-                  .attr('data-setup-primary', '')
-                  .class(buttonClasses.primary)
-                  .children(model.running === stepKey(step) ? 'Working…' : action.label)
-              : null,
+            inline &&
+              Button(h, {
+                props: { type: 'button', disabled: model.running !== '' },
+                onPress: OnboardingMessage.Ran({ plugin: step.plugin, step: step.id }),
+              })
+                .attr('id', `onboarding-run-${step.plugin}-${step.id}`)
+                .attr('data-setup-primary', '')
+                .class(buttonClasses.primary)
+                .children(model.running === stepKey(step) ? 'Working…' : action.label),
           ),
         ]),
   ]
@@ -1391,12 +1390,11 @@ const pageView = (h: H, model: Model) => {
     .children(
       h.header.class(page.top).children(
         h.span.class(page.brand).children('NOTREcode'),
-        last
-          ? null
-          : Button(h, { props: { type: 'button' }, onPress: OnboardingMessage.Left() })
-              .attr('id', 'setup-leave')
-              .class(buttonClasses.ghostSm)
-              .children('Finish later'),
+        !last &&
+          Button(h, { props: { type: 'button' }, onPress: OnboardingMessage.Left() })
+            .attr('id', 'setup-leave')
+            .class(buttonClasses.ghostSm)
+            .children('Finish later'),
       ),
       h.nav
         .attr('aria-label', 'Setup progress')
@@ -1435,25 +1433,23 @@ const pageView = (h: H, model: Model) => {
                 .key(screen.id)
                 .class(page.body)
                 .children(...screenBody(h, model, screens, screen)),
-              model.error === '' ? null : h.p.attr('id', 'onboarding-error').attr('role', 'alert').class(inlineError).children(model.error),
+              model.error !== '' && h.p.attr('id', 'onboarding-error').attr('role', 'alert').class(inlineError).children(model.error),
             ),
           h.div
             .attr('data-setup-foot', '')
             .class(page.foot)
             .children(
-              previous === undefined
-                ? null
-                : Button(h, { props: { type: 'button' }, onPress: OnboardingMessage.Moved({ screen: previous.id }) })
-                    .attr('id', 'setup-back')
-                    .class(buttonClasses.ghost)
-                    .children('Back'),
+              previous !== undefined &&
+                Button(h, { props: { type: 'button' }, onPress: OnboardingMessage.Moved({ screen: previous.id }) })
+                  .attr('id', 'setup-back')
+                  .class(buttonClasses.ghost)
+                  .children('Back'),
               h.span.class(page.spacer),
-              SetupScreens.status(screen) === 'todo'
-                ? Button(h, { props: { type: 'button', disabled: model.running !== '' }, onPress: OnboardingMessage.ScreenSkipped() })
-                    .attr('id', 'setup-skip')
-                    .class(buttonClasses.ghost)
-                    .children(plugins === undefined ? 'Skip' : 'Skip — keep them off')
-                : null,
+              SetupScreens.status(screen) === 'todo' &&
+                Button(h, { props: { type: 'button', disabled: model.running !== '' }, onPress: OnboardingMessage.ScreenSkipped() })
+                  .attr('id', 'setup-skip')
+                  .class(buttonClasses.ghost)
+                  .children(plugins === undefined ? 'Skip' : 'Skip — keep them off'),
               continueButton,
             ),
         ),
@@ -1504,8 +1500,8 @@ const view = (h: H, model: Model) => {
           // The steps the card lists: the ones left to do and the done ones behind their line, not the optional extras the
           // person never saw (dogfood 2026-12-04 #8: `7 of 15 done` over two listed steps).
           // One question at a time counts its own steps (Step 3 of 7): the checklist's count would say it twice.
-          current === undefined ? h.span.attr('id', 'onboarding-progress').class(settingsNote).children(progress) : null,
-          nextTodo === undefined ? null : layoutButton(h, model.layout),
+          current === undefined && h.span.attr('id', 'onboarding-progress').class(settingsNote).children(progress),
+          nextTodo !== undefined && layoutButton(h, model.layout),
           // The same steps as a page of their own, one screen at a time (Raycast's and Linear's first run).
           h.a
             .attr('id', 'onboarding-open-setup')
@@ -1521,31 +1517,30 @@ const view = (h: H, model: Model) => {
             .class(styles.steps)
             .children(...pending.map(step => stepView(model, step, h)))
         : screenView(model, current, h, { index: essentials.indexOf(current) + 1, count: essentials.length }),
-      current !== undefined
-        ? null
-        : fold({
-            id: 'onboarding-done',
-            toggle: 'onboarding-done-toggle',
-            label: `✓ ${done.length} done`,
-            open: model.showDone,
-            onToggle: OnboardingMessage.ToggledDone(),
-            steps: done,
-            model,
-            h,
-          }),
-      current !== undefined
-        ? null
-        : (fold({
-            id: 'onboarding-optional',
-            toggle: 'onboarding-more-toggle',
-            label: 'More (optional)',
-            open: model.showExtras,
-            onToggle: OnboardingMessage.ToggledExtras(),
-            steps: extras,
-            model,
-            h,
-          }) ?? null),
-      model.error === '' ? null : h.p.attr('id', 'onboarding-error').attr('role', 'alert').class(inlineError).children(model.error),
+      current === undefined &&
+        fold({
+          id: 'onboarding-done',
+          toggle: 'onboarding-done-toggle',
+          label: `✓ ${done.length} done`,
+          open: model.showDone,
+          onToggle: OnboardingMessage.ToggledDone(),
+          steps: done,
+          model,
+          h,
+        }),
+      current === undefined &&
+        (fold({
+          id: 'onboarding-optional',
+          toggle: 'onboarding-more-toggle',
+          label: 'More (optional)',
+          open: model.showExtras,
+          onToggle: OnboardingMessage.ToggledExtras(),
+          steps: extras,
+          model,
+          h,
+        }) ??
+          null),
+      model.error !== '' && h.p.attr('id', 'onboarding-error').attr('role', 'alert').class(inlineError).children(model.error),
       // A build that serves no catalog is the developer's to fix (`node --run docs:build`), not a step for this person: the
       // steps read without it, so the card says nothing about it (dogfood 2026-12-04 #8).
       h.p.attr('id', 'onboarding-shortcut').class(styles.shortcut).children('Press ', h.kbd.class(Ui.kbdKey).children(commandKey()), ' to find any action'),

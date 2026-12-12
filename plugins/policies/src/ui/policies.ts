@@ -504,7 +504,7 @@ const pickerView = PoliciesDef.fragment((h, model: PoliciesModel) => {
             picked === undefined
               ? h.span.class(classes(styles.triggerLabel, styles.placeholder)).children('Pick an operation…')
               : h.span.class(styles.triggerLabel).children(picked.title),
-            picked === undefined ? null : h.span.class(styles.optionId).children(picked.operation),
+            picked !== undefined && h.span.class(styles.optionId).children(picked.operation),
             h.span.class(iconMasks.chevronDown).attr('aria-hidden', 'true'),
           ),
         combobox.positioner(h.div.class(styles.positioner)).children(
@@ -533,7 +533,7 @@ const pickerView = PoliciesDef.fragment((h, model: PoliciesModel) => {
                       .children(h.span.class(styles.optionTitle).children(operation.title), h.span.class(styles.optionId).children(operation.operation)),
                   ]),
                 ),
-              note === '' ? null : h.p.class(styles.more).children(note),
+              note !== '' && h.p.class(styles.more).children(note),
             ),
         ),
       ),

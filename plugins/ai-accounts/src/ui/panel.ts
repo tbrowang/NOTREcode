@@ -251,7 +251,7 @@ export const AiAccountsPanelNoDeps = PanelDef.make({
             .attr('data-accounts-empty', '')
             .children(
               h.p.class(styles.note).children(model.accounts.length === 0 ? (model.loaded ? 'No accounts yet.' : 'Loading accounts…') : 'No accounts match.'),
-              model.accounts.length === 0 && model.loaded ? addButton('empty') : null,
+              model.accounts.length === 0 && model.loaded && addButton('empty'),
             )
         : AccountList.list(h, {
             views: shownAccounts,
@@ -336,7 +336,7 @@ export const AiAccountsPanelNoDeps = PanelDef.make({
           ),
         ),
         h.p.attr('role', 'status').attr('data-panel-notice', '').class(srOnly).children(model.notice),
-        model.error === '' ? null : h.p.attr('role', 'alert').attr('data-panel-error', '').class(styles.notice, inlineError).children(model.error),
+        model.error !== '' && h.p.attr('role', 'alert').attr('data-panel-error', '').class(styles.notice, inlineError).children(model.error),
         // The list takes the whole width; an account opens in its place, with Back to the list (Linear's issue page).
         model.showDetail && selectedAccount !== undefined
           ? h.section
@@ -346,13 +346,12 @@ export const AiAccountsPanelNoDeps = PanelDef.make({
               .children(...detailBody())
           : h.div.class(styles.listPane).attr('data-column', 'list').attr('aria-label', 'Provider accounts').children(list),
         menu,
-        model.adding
-          ? AddAccountChild(h, {
-              key: 'add-account',
-              props: { scope: 'accounts-panel-add' },
-              onEmit: event => PanelMessage.ClosedAddAccount({ added: event.added }),
-            })
-          : null,
+        model.adding &&
+          AddAccountChild(h, {
+            key: 'add-account',
+            props: { scope: 'accounts-panel-add' },
+            onEmit: event => PanelMessage.ClosedAddAccount({ added: event.added }),
+          }),
       )
   },
 })

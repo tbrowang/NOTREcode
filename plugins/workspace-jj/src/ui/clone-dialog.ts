@@ -269,7 +269,7 @@ export const CloneDialogNoDeps = CloneDialogDef.make({
                 .class(styles.progressLine)
                 .children(
                   h.span.class(truncate).children(stageLabels[model.progress.stage]),
-                  percent === null ? null : h.span.attr('data-clone-percent', String(percent)).children(`${String(percent)}%`),
+                  percent !== null && h.span.attr('data-clone-percent', String(percent)).children(`${String(percent)}%`),
                 ),
               h.div
                 .class(styles.track)
@@ -369,7 +369,7 @@ export const CloneDialogNoDeps = CloneDialogDef.make({
                       ),
                     progress,
                     progress,
-                    model.error === '' ? null : h.p.attr('role', 'alert').attr('data-clone-error', '').class(inlineError).children(model.error),
+                    model.error !== '' && h.p.attr('role', 'alert').attr('data-clone-error', '').class(inlineError).children(model.error),
                   ),
                   h.div.class(anchoredPanel.footer).children(
                     h.button

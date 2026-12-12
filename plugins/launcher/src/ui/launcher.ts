@@ -339,55 +339,54 @@ const skeleton = Def.fragment(h =>
 )
 
 /** One section of views under its small title; a section the search empties is left out. */
-const section = Def.fragment((h, options: { readonly key: string; readonly title: string; readonly views: ReadonlyArray<View> }) =>
-  options.views.length === 0
-    ? null
-    : h.section
-        .key(options.key)
-        .attr('aria-label', options.title)
-        .class(styles.section)
-        .children(
-          h.h2.class(styles.sectionTitle).children(options.title),
-          h.ul.class(styles.grid).children(
-            ...options.views.map(view =>
-              h.li.key(view.kind).children(
-                h.button
-                  .attr('type', 'button')
-                  .attr('data-launcher-view', view.kind)
-                  .attr('data-tip', view.description ?? undefined)
-                  // The layout reads a press on it as a panel source and drags it over its drop targets (PP1); a click
-                  // still opens the view in this tab's place.
-                  .attr('data-grip', view.kind)
-                  .class(styles.entry, grabHandle)
-                  .on('click', () => LauncherMessage.Picked({ kind: view.kind }))
-                  .children(
-                    h.span
-                      .class(styles.glyph)
-                      .attr('aria-hidden', 'true')
-                      .children(h.span.class(view.icon ?? panelIcons.box)),
-                    h.span
-                      .class(styles.text)
-                      .children(
-                        h.span
-                          .class(styles.nameRow)
-                          .children(
-                            h.span.class(styles.name).children(view.title),
-                            view.count <= 0
-                              ? null
-                              : h.span
-                                  .class(CountBadge.pill)
-                                  .attr('data-launcher-count', view.kind)
-                                  .attr('data-tone', view.tone)
-                                  .attr('aria-label', `${view.count} waiting`)
-                                  .children(CountBadge.text(view.count)),
-                          ),
-                        view.description === null ? null : h.span.class(styles.line).children(view.description),
-                      ),
-                  ),
-              ),
+const section = Def.fragment(
+  (h, options: { readonly key: string; readonly title: string; readonly views: ReadonlyArray<View> }) =>
+    options.views.length !== 0 &&
+    h.section
+      .key(options.key)
+      .attr('aria-label', options.title)
+      .class(styles.section)
+      .children(
+        h.h2.class(styles.sectionTitle).children(options.title),
+        h.ul.class(styles.grid).children(
+          ...options.views.map(view =>
+            h.li.key(view.kind).children(
+              h.button
+                .attr('type', 'button')
+                .attr('data-launcher-view', view.kind)
+                .attr('data-tip', view.description ?? undefined)
+                // The layout reads a press on it as a panel source and drags it over its drop targets (PP1); a click
+                // still opens the view in this tab's place.
+                .attr('data-grip', view.kind)
+                .class(styles.entry, grabHandle)
+                .on('click', () => LauncherMessage.Picked({ kind: view.kind }))
+                .children(
+                  h.span
+                    .class(styles.glyph)
+                    .attr('aria-hidden', 'true')
+                    .children(h.span.class(view.icon ?? panelIcons.box)),
+                  h.span
+                    .class(styles.text)
+                    .children(
+                      h.span
+                        .class(styles.nameRow)
+                        .children(
+                          h.span.class(styles.name).children(view.title),
+                          !(view.count <= 0) &&
+                            h.span
+                              .class(CountBadge.pill)
+                              .attr('data-launcher-count', view.kind)
+                              .attr('data-tone', view.tone)
+                              .attr('aria-label', `${view.count} waiting`)
+                              .children(CountBadge.text(view.count)),
+                        ),
+                      view.description !== null && h.span.class(styles.line).children(view.description),
+                    ),
+                ),
             ),
           ),
         ),
+      ),
 )
 
 export const LauncherNoDeps = Def.make({
@@ -453,7 +452,7 @@ export const LauncherNoDeps = Def.make({
                 .attr('data-launcher-views', String(views.length))
                 .class(styles.sections)
                 .children(
-                  start.length === 0 ? null : startSection(h, start),
+                  start.length !== 0 && startSection(h, start),
                   section(h, { key: 'own', title: 'Views', views: own }),
                   section(h, { key: 'plugins', title: 'From plugins', views: plugins }),
                 ),

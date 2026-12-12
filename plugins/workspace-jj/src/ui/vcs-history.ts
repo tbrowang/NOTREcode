@@ -800,29 +800,28 @@ const confirmCard = VcsHistoryDef.fragment((h, model: VcsHistoryModel, preview: 
         .class(styles.cardHead)
         .children(
           h.strong.class(styles.cardTitle).children(preview.title),
-          preview.from === null || preview.onto === null ? null : h.span.class(styles.cardWord).children('from'),
+          !(preview.from === null || preview.onto === null) && h.span.class(styles.cardWord).children('from'),
           ref(preview.from),
-          preview.onto === null ? null : h.span.class(styles.cardWord).children('onto'),
+          preview.onto !== null && h.span.class(styles.cardWord).children('onto'),
           ref(preview.onto),
         ),
-      preview.revisions.length === 0
-        ? null
-        : h.ol
-            .attr('aria-label', 'Revisions that move')
-            .attr('data-vcs-moving', String(preview.revisions.length + preview.more))
-            .class(styles.cardList)
-            .children(
-              ...preview.revisions.map(revision =>
-                h.li
-                  .key(revision.id)
-                  .class(styles.cardItem)
-                  .children(
-                    h.span.class(styles.cardItemText).children(revision.description),
-                    h.code.class(classes(styles.cardItemId, idText)).children(revision.id),
-                  ),
-              ),
-              preview.more === 0 ? null : h.li.key('more').class(styles.cardWord).children(`and ${preview.more} more`),
+      preview.revisions.length !== 0 &&
+        h.ol
+          .attr('aria-label', 'Revisions that move')
+          .attr('data-vcs-moving', String(preview.revisions.length + preview.more))
+          .class(styles.cardList)
+          .children(
+            ...preview.revisions.map(revision =>
+              h.li
+                .key(revision.id)
+                .class(styles.cardItem)
+                .children(
+                  h.span.class(styles.cardItemText).children(revision.description),
+                  h.code.class(classes(styles.cardItemId, idText)).children(revision.id),
+                ),
             ),
+            preview.more !== 0 && h.li.key('more').class(styles.cardWord).children(`and ${preview.more} more`),
+          ),
       h.p.attr('role', 'status').class(styles.cardSummary).children(preview.summary),
       h.pre.class(styles.cardNote).children(preview.note),
       h.div.class(styles.cardActions).children(
@@ -844,7 +843,7 @@ const pendingCard = VcsHistoryDef.fragment((h, model: VcsHistoryModel, changeId:
   const pending = model.pending
   if (pending === null || RewriteConfirm.anchor(pending) !== changeId) return null
   const preview = RewriteConfirm.preview(model.log?.revisions ?? [], pending, model.log?.vcs ?? 'jj')
-  return preview === null || typeof preview === 'string' ? null : confirmCard(h, model, preview)
+  return !(preview === null || typeof preview === 'string') && confirmCard(h, model, preview)
 })
 
 /** The revisions around one: what the panel reads when the revision it was opened on is not in the current view. */
@@ -885,15 +884,14 @@ const fileRow = VcsHistoryDef.fragment((h, model: VcsHistoryModel, changeId: str
         .children(
           h.span.attr('data-status', file.status).class(styles.fileStatus).children(statusLetter[file.status]),
           h.span.class(styles.fileName).children(where.name),
-          model.tree || where.folder === '' ? null : h.span.class(styles.fileFolder).children(where.folder),
-          file.additions === null
-            ? null
-            : h.span
-                .attr('data-vcs-counts', `+${file.additions} -${file.deletions ?? 0}`)
-                .class(styles.counts)
-                .children(h.span.class(styles.added).children(`+${file.additions}`), ' ', h.span.class(styles.removed).children(`-${file.deletions ?? 0}`)),
+          !(model.tree || where.folder === '') && h.span.class(styles.fileFolder).children(where.folder),
+          file.additions !== null &&
+            h.span
+              .attr('data-vcs-counts', `+${file.additions} -${file.deletions ?? 0}`)
+              .class(styles.counts)
+              .children(h.span.class(styles.added).children(`+${file.additions}`), ' ', h.span.class(styles.removed).children(`-${file.deletions ?? 0}`)),
         ),
-      open === undefined ? null : openPatch(h, model, open, `Patch of ${file.path}`),
+      open !== undefined && openPatch(h, model, open, `Patch of ${file.path}`),
     )
 })
 
@@ -963,11 +961,10 @@ const detailView = VcsHistoryDef.fragment((h, model: VcsHistoryModel, revision: 
                     .class(buttonClasses.ghostSm)
                     .children('Tree'),
                 ),
-              totals === null
-                ? null
-                : h.span
-                    .class(styles.counts)
-                    .children(h.span.class(styles.added).children(`+${totals.additions}`), ' ', h.span.class(styles.removed).children(`-${totals.deletions}`)),
+              totals !== null &&
+                h.span
+                  .class(styles.counts)
+                  .children(h.span.class(styles.added).children(`+${totals.additions}`), ' ', h.span.class(styles.removed).children(`-${totals.deletions}`)),
             ),
             files.length === 0
               ? h.p.attr('data-vcs-files', '0').class(settingsNote).children('No files changed')
@@ -984,7 +981,7 @@ const detailView = VcsHistoryDef.fragment((h, model: VcsHistoryModel, revision: 
                   .class(styles.foldSummary)
                   .on('click', () => VcsHistoryMessage.ToggledPatch({ path: '' }), { preventDefault: true })
                   .children('Patch'),
-                whole === undefined ? null : openPatch(h, model, whole, `Patch of ${revision.shortId}`),
+                whole !== undefined && openPatch(h, model, whole, `Patch of ${revision.shortId}`),
               ),
           ],
     )
@@ -1043,7 +1040,7 @@ const rowView = VcsHistoryDef.fragment((h, model: VcsHistoryModel, revision: Vcs
               .children(TextKit.age({ now: model.now, at: revision.timestamp, style: 'row' })),
           ),
         ),
-      model.draft?.changeId === revision.changeId ? draftForm(h, model, model.draft) : null,
+      model.draft?.changeId === revision.changeId && draftForm(h, model, model.draft),
       pendingCard(h, model, revision.changeId),
       selected ? detailView(h, model, revision) : [],
     )
@@ -1280,15 +1277,14 @@ const toolbar = VcsHistoryDef.fragment((h, model: VcsHistoryModel) => {
             onEmit: ({ value }) => VcsHistoryMessage.PickedRoot({ root: value }),
           }),
         ),
-      log === null
-        ? null
-        : h.span
-            .attr('data-vcs-kind', log.vcs)
-            .attr('data-vcs-checkout', log.checkout.kind)
-            .attr('data-tip', checkoutTip(log))
-            .attr('data-tip-side', 'bottom')
-            .class(styles.kind)
-            .children(log.vcs),
+      log !== null &&
+        h.span
+          .attr('data-vcs-kind', log.vcs)
+          .attr('data-vcs-checkout', log.checkout.kind)
+          .attr('data-tip', checkoutTip(log))
+          .attr('data-tip-side', 'bottom')
+          .class(styles.kind)
+          .children(log.vcs),
     ),
     h.div.class(styles.actions).children(
       ...writesFor(log?.vcs).map(writeButton),
@@ -1825,20 +1821,19 @@ export const VcsHistoryNoDeps = VcsHistoryDef.make({
         model.notice === '' ? [] : h.p.attr('role', 'status').attr('data-vcs-notice', '').class(styles.status).children(model.notice),
         chipsRow(h, model),
         fields(h, model),
-        model.picking === null
-          ? null
-          : h.div
-              .attr('role', 'status')
-              .attr('data-vcs-pick', model.picking)
-              .class(styles.pick)
-              .on('keydown', ({ key }) => (key === 'Escape' ? VcsHistoryMessage.CancelledPick() : undefined))
-              .children(
-                h.span.children(`Press the revision to rebase ${model.picking.slice(0, 8)}'s branch onto.`),
-                Button(h, { props: { type: 'button' }, onPress: VcsHistoryMessage.CancelledPick() })
-                  .attr('data-vcs-action', 'cancel-pick')
-                  .class(buttonClasses.secondarySm)
-                  .children('Cancel'),
-              ),
+        model.picking !== null &&
+          h.div
+            .attr('role', 'status')
+            .attr('data-vcs-pick', model.picking)
+            .class(styles.pick)
+            .on('keydown', ({ key }) => (key === 'Escape' ? VcsHistoryMessage.CancelledPick() : undefined))
+            .children(
+              h.span.children(`Press the revision to rebase ${model.picking.slice(0, 8)}'s branch onto.`),
+              Button(h, { props: { type: 'button' }, onPress: VcsHistoryMessage.CancelledPick() })
+                .attr('data-vcs-action', 'cancel-pick')
+                .class(buttonClasses.secondarySm)
+                .children('Cancel'),
+            ),
         rowMenu(h, model),
         log === null
           ? model.loading
@@ -1856,11 +1851,10 @@ export const VcsHistoryNoDeps = VcsHistoryDef.make({
                 revisions.length === 0
                   ? h.li.class(styles.empty).children(
                       model.query === '' ? 'No revisions in this view' : 'No revision matches the search',
-                      model.query === ''
-                        ? null
-                        : Button(h, { props: { type: 'button' }, onPress: VcsHistoryMessage.ClearedSearch() })
-                            .class(buttonClasses.ghostSm)
-                            .children('Clear search'),
+                      model.query !== '' &&
+                        Button(h, { props: { type: 'button' }, onPress: VcsHistoryMessage.ClearedSearch() })
+                          .class(buttonClasses.ghostSm)
+                          .children('Clear search'),
                     )
                   : [],
                 // The list's end asks for the next page two screens ahead; keyed by the rows drawn, each page observes afresh.

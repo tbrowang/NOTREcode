@@ -526,8 +526,8 @@ export const ProjectPickerNoDeps = PickerDef.make({
           .children(
             h.span.class(classes(row.icon, styles.icon)).attr('aria-hidden', 'true'),
             h.span.class(classes(styles.label, truncate)).children(row.label),
-            row.suffix === '' ? null : h.span.class(styles.suffix).children(`· ${row.suffix}`),
-            row.detail === '' ? null : h.span.class(classes(styles.path, truncate)).children(row.detail),
+            row.suffix !== '' && h.span.class(styles.suffix).children(`· ${row.suffix}`),
+            row.detail !== '' && h.span.class(classes(styles.path, truncate)).children(row.detail),
           ),
       ]
     }
@@ -604,13 +604,13 @@ export const ProjectPickerNoDeps = PickerDef.make({
                     .class(styles.search),
                 ),
                 combobox.list(h.div.class(styles.list)).children(...rows.flatMap((row, index) => rowView(combobox, row, index))),
-                rows.length === 0 && model.error === ''
-                  ? h.p.class(styles.note).children(isTypedPath(model.query.trim()) ? 'Reading folders…' : 'No project matches.')
-                  : null,
-                model.browse?.truncated === true && model.browsed === browseRequest(model.query.trim())
-                  ? h.p.class(styles.note).children('More folders match: type more of the name.')
-                  : null,
-                model.error === '' ? null : h.p.class(styles.error).attr('role', 'alert').children(model.error),
+                rows.length === 0 &&
+                  model.error === '' &&
+                  h.p.class(styles.note).children(isTypedPath(model.query.trim()) ? 'Reading folders…' : 'No project matches.'),
+                model.browse?.truncated === true &&
+                  model.browsed === browseRequest(model.query.trim()) &&
+                  h.p.class(styles.note).children('More folders match: type more of the name.'),
+                model.error !== '' && h.p.class(styles.error).attr('role', 'alert').children(model.error),
               ),
           ),
         ),

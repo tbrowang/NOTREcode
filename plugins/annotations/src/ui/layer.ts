@@ -405,7 +405,7 @@ export const AnnotationsLayerNoDeps = LayerDef.make({
               },
               { preventDefault: true },
             ),
-          model.error === '' ? null : h.p.attr('role', 'alert').class(styles.error).children(model.error),
+          model.error !== '' && h.p.attr('role', 'alert').class(styles.error).children(model.error),
           h.div.class(styles.actions).children(
             h.button.attr('type', 'button').class(buttonClasses.secondarySm).on('click', LayerMessage.Cancelled()).children('Cancel'),
             h.button

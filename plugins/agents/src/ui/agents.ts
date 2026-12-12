@@ -1552,10 +1552,13 @@ const harnessesRow = AgentsDef.fragment((h, model: AgentsModel) =>
         ),
 )
 
-const problemLine = AgentsDef.fragment((h, field: string, problem: string | undefined, revealed: boolean) =>
-  problem !== undefined && revealed
-    ? h.p.attr('id', `agent-${field}-problem`).attr('data-agent-problem', field).attr('role', 'alert').class(inlineError).children(problem)
-    : null,
+const problemLine = AgentsDef.fragment(
+  (h, field: string, problem: string | undefined, revealed: boolean) =>
+    // A fragment's result is content or null, never `false`: the `&&` chain falls back to null.
+    (problem !== undefined &&
+      revealed &&
+      h.p.attr('id', `agent-${field}-problem`).attr('data-agent-problem', field).attr('role', 'alert').class(inlineError).children(problem)) ||
+    null,
 )
 
 /** One settings line (Linear's settings rows): its label on the left, the controls on the right; stacked on a phone. */
@@ -1908,15 +1911,14 @@ const planLine = AgentsDef.fragment((h, model: AgentsModel) => {
       .class(styles.planLine)
       .on('click', AgentsMessage.ToggledPlan())
       .children(h.span.children(summary), note === '' ? [] : h.span.children(`· ${note}`)),
-    model.planOpen
-      ? h.ol
-          .attr('data-agent-plan-list', '')
-          .class(styles.planList)
-          .children(
-            ...plan.attempts.map(attempt => h.li.children(via(attempt))),
-            ...skipped.map(skip => h.li.attr('data-agent-plan-skip', skip.account).children(`${nameOf(skip.account)}: ${whyText(skip)}`)),
-          )
-      : null,
+    model.planOpen &&
+      h.ol
+        .attr('data-agent-plan-list', '')
+        .class(styles.planList)
+        .children(
+          ...plan.attempts.map(attempt => h.li.children(via(attempt))),
+          ...skipped.map(skip => h.li.attr('data-agent-plan-skip', skip.account).children(`${nameOf(skip.account)}: ${whyText(skip)}`)),
+        ),
   )
 })
 
@@ -1993,7 +1995,7 @@ const routesRow = AgentsDef.fragment((h, model: AgentsModel) => {
                   ),
                 ]),
               ),
-              offered.length === 0 ? h.p.class(styles.quiet).attr('data-agent-add-empty', '').children('No model matches.') : null,
+              offered.length === 0 && h.p.class(styles.quiet).attr('data-agent-add-empty', '').children('No model matches.'),
             ),
         ),
       ),
@@ -2285,12 +2287,11 @@ const presetRowView = AgentsDef.fragment((h, model: AgentsModel, preset: PresetR
               .attr('data-tip', 'Hide it from every choice without deleting it')
               .class(buttonClasses.ghostSm)
               .children('Hide'),
-        edited
-          ? Button(h, { props: { type: 'button', disabled: model.busy }, onPress: AgentsMessage.ClickedResetPreset({ id: preset.id }) })
-              .attr('data-preset-action', `reset-${preset.id}`)
-              .class(buttonClasses.ghostSm)
-              .children('Reset')
-          : null,
+        edited &&
+          Button(h, { props: { type: 'button', disabled: model.busy }, onPress: AgentsMessage.ClickedResetPreset({ id: preset.id }) })
+            .attr('data-preset-action', `reset-${preset.id}`)
+            .class(buttonClasses.ghostSm)
+            .children('Reset'),
       ),
     )
 })
@@ -2354,19 +2355,17 @@ const presetsView = AgentsDef.fragment((h, model: AgentsModel) => {
         h.p.attr('data-agent-facts', '').class(styles.facts).children(where),
       ),
       h.div.class(styles.headActions).children(
-        editing === undefined
-          ? null
-          : Button(h, { props: { type: 'button' }, onPress: AgentsMessage.ClickedDuplicatePreset({ id: editing.id }) })
-              .attr('data-preset-action', 'duplicate')
-              .class(buttonClasses.secondarySm)
-              .children('Duplicate'),
-        copied
-          ? Button(h, { props: { type: 'button', disabled: model.busy }, onPress: AgentsMessage.ClickedResetPreset({ id: editing.id }) })
-              .attr('data-preset-action', 'reset')
-              .attr('data-tip', 'Delete this copy: the built-in comes back')
-              .class(buttonClasses.ghostSm)
-              .children('Reset')
-          : null,
+        editing !== undefined &&
+          Button(h, { props: { type: 'button' }, onPress: AgentsMessage.ClickedDuplicatePreset({ id: editing.id }) })
+            .attr('data-preset-action', 'duplicate')
+            .class(buttonClasses.secondarySm)
+            .children('Duplicate'),
+        copied &&
+          Button(h, { props: { type: 'button', disabled: model.busy }, onPress: AgentsMessage.ClickedResetPreset({ id: editing.id }) })
+            .attr('data-preset-action', 'reset')
+            .attr('data-tip', 'Delete this copy: the built-in comes back')
+            .class(buttonClasses.ghostSm)
+            .children('Reset'),
       ),
     ),
     h.div.class(styles.form).children(
@@ -2423,12 +2422,11 @@ const presetsView = AgentsDef.fragment((h, model: AgentsModel) => {
         .attr('data-preset-action', 'save')
         .class(buttonClasses.primarySm)
         .children(model.presetCreating ? 'Create preset' : 'Save'),
-      copied
-        ? Button(h, { props: { type: 'button', disabled: model.busy }, onPress: AgentsMessage.ClickedDeletePreset({ id: editing.id }) })
-            .attr('data-preset-action', 'delete')
-            .class(buttonClasses.ghostSm)
-            .children('Delete')
-        : null,
+      copied &&
+        Button(h, { props: { type: 'button', disabled: model.busy }, onPress: AgentsMessage.ClickedDeletePreset({ id: editing.id }) })
+          .attr('data-preset-action', 'delete')
+          .class(buttonClasses.ghostSm)
+          .children('Delete'),
     ),
   )
 })

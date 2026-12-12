@@ -487,7 +487,7 @@ const rowView = (h: H, model: ProfilesModel, row: ProfileRow) => {
         .class(styles.text)
         .children(
           h.span.class(styles.name).children(row.name),
-          row.description === '' ? null : h.span.class(styles.meta).children(row.description),
+          row.description !== '' && h.span.class(styles.meta).children(row.description),
           h.span.class(styles.meta).children(sourceText(row)),
         ),
       h.div.class(styles.rowActions).children(
@@ -502,21 +502,19 @@ const rowView = (h: H, model: ProfilesModel, row: ProfileRow) => {
               .attr('aria-label', `Use the ${row.name} profile`)
               .class(buttonClasses.secondarySm)
               .children(model.busy === row.name ? 'Switching…' : 'Use'),
-        !editable(row) || model.editing === row.name
-          ? null
-          : Button(h, { props: { type: 'button' }, onPress: ProfilesMessage.EditAsked({ name: row.name }) })
-              .attr('id', `profile-edit-${row.name}`)
-              .attr('aria-label', `Edit the ${row.name} profile`)
-              .class(buttonClasses.ghostSm)
-              .children('Edit'),
-        current
-          ? null
-          : Button(h, { props: { type: 'button' }, onPress: ProfilesMessage.CompareAsked({ name: row.name }) })
-              .attr('id', `profile-compare-${row.name}`)
-              .attr('aria-label', `Compare ${row.name} with the active profile`)
-              .attr('aria-expanded', String(model.comparing === row.name))
-              .class(buttonClasses.ghostSm)
-              .children('Compare'),
+        !(!editable(row) || model.editing === row.name) &&
+          Button(h, { props: { type: 'button' }, onPress: ProfilesMessage.EditAsked({ name: row.name }) })
+            .attr('id', `profile-edit-${row.name}`)
+            .attr('aria-label', `Edit the ${row.name} profile`)
+            .class(buttonClasses.ghostSm)
+            .children('Edit'),
+        !current &&
+          Button(h, { props: { type: 'button' }, onPress: ProfilesMessage.CompareAsked({ name: row.name }) })
+            .attr('id', `profile-compare-${row.name}`)
+            .attr('aria-label', `Compare ${row.name} with the active profile`)
+            .attr('aria-expanded', String(model.comparing === row.name))
+            .class(buttonClasses.ghostSm)
+            .children('Compare'),
       ),
     )
 }
@@ -729,7 +727,7 @@ const createView = ProfilesDef.fragment((h, model: ProfilesModel) => {
           .class(buttonClasses.primarySm)
           .children(model.creating ? 'Creating…' : 'Create'),
       ),
-    model.notice === '' ? null : h.p.attr('id', 'profile-create-notice').attr('role', 'status').class(settingsNote).children(model.notice),
+    model.notice !== '' && h.p.attr('id', 'profile-create-notice').attr('role', 'status').class(settingsNote).children(model.notice),
   )
 })
 
@@ -833,7 +831,7 @@ export const ProfilesNoDeps = ProfilesDef.make({
           .class(styles.head)
           .attr('data-active-profile', active?.name ?? '')
           .children(summaryOf(model, active)),
-        model.look.theme === null && model.look.layout === null ? null : h.p.class(settingsNote).children(lookText(model.look)),
+        !(model.look.theme === null && model.look.layout === null) && h.p.class(settingsNote).children(lookText(model.look)),
         model.list === null
           ? model.error === ''
             ? h.p.attr('aria-busy', 'true').class(settingsNote).children('Reading profiles…')
@@ -847,19 +845,18 @@ export const ProfilesNoDeps = ProfilesDef.make({
                   model.comparing === row.name && model.comparison !== null && !row.shadowed ? diffView(h, model, row.name, model.comparison) : null,
                 ]),
               ),
-        active === null
-          ? null
-          : Button(h, {
-              props: { type: 'button', disabled: model.busy !== '' },
-              onPress: ProfilesMessage.ClearAsked(),
-            })
-              .attr('id', 'profile-clear')
-              .class(buttonClasses.ghostSm)
-              .children('Back to the defaults'),
-        model.notice === '' ? null : h.p.attr('role', 'status').class(settingsNote).children(model.notice),
-        model.error === '' ? null : h.p.attr('role', 'alert').class(inlineError).children(model.error),
+        active !== null &&
+          Button(h, {
+            props: { type: 'button', disabled: model.busy !== '' },
+            onPress: ProfilesMessage.ClearAsked(),
+          })
+            .attr('id', 'profile-clear')
+            .class(buttonClasses.ghostSm)
+            .children('Back to the defaults'),
+        model.notice !== '' && h.p.attr('role', 'status').class(settingsNote).children(model.notice),
+        model.error !== '' && h.p.attr('role', 'alert').class(inlineError).children(model.error),
         // Nothing is created out of a list that could not be read: the form would offer a name that may already exist.
-        model.list === null ? null : createView(h, model),
+        model.list !== null && createView(h, model),
       )
   },
 })

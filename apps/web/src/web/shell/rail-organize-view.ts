@@ -285,12 +285,10 @@ export const RailOrganizeView = RailOrganizeDef.make({
           .class(styles.list)
           .attr('aria-label', side === 'left' ? 'Left rail' : 'Right rail')
           .children(rows.filter(entry => entry.section === 'top').map(row)),
-        foot.length === 0
-          ? null
-          : [
-              h.h3.class(styles.heading).attr('id', `rail-bottom-${side}`).children('Bottom'),
-              h.ul.class(styles.list).attr('aria-labelledby', `rail-bottom-${side}`).attr('data-rail-section', 'foot').children(foot.map(row)),
-            ],
+        foot.length !== 0 && [
+          h.h3.class(styles.heading).attr('id', `rail-bottom-${side}`).children('Bottom'),
+          h.ul.class(styles.list).attr('aria-labelledby', `rail-bottom-${side}`).attr('data-rail-section', 'foot').children(foot.map(row)),
+        ],
       )
   },
 })

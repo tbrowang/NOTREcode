@@ -187,17 +187,16 @@ export const dshSessionsComponent = DshSessionsDef.make({
           .children(
             h.span.class(classes(iconMasks.chevron, styles.chevron, model.collapsed ? false : styles.chevronOpen)).attr('aria-hidden', 'true'),
             h.span.class(classes(styles.label, truncate)).children('DSH sessions'),
-            model.sessions === null ? null : h.span.class(styles.count).children(String(sessions.length)),
+            model.sessions !== null && h.span.class(styles.count).children(String(sessions.length)),
           ),
-        model.error === '' ? null : h.p.attr('role', 'alert').class(inlineError).children(model.error),
-        model.collapsed
-          ? null
-          : model.sessions !== null && sessions.length === 0
+        model.error !== '' && h.p.attr('role', 'alert').class(inlineError).children(model.error),
+        !model.collapsed &&
+          (model.sessions !== null && sessions.length === 0
             ? h.p.class(styles.empty).children('No DSH sessions on this machine')
             : h.ul
                 .attr('id', 'dsh-sessions-rows')
                 .class(styles.rows)
-                .children(...sessions.map(session => row(h, model, session))),
+                .children(...sessions.map(session => row(h, model, session)))),
       )
   },
 })

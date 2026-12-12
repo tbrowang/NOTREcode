@@ -209,7 +209,7 @@ const barChart = <M>(
         ),
       ),
       xLabels(h, options.columns),
-      options.stacks.length > 1 ? legend(h, options.stacks) : null,
+      options.stacks.length > 1 && legend(h, options.stacks),
     )
 }
 
@@ -428,18 +428,17 @@ const whereItWent = <M>(
                 h.span.class(mapStyles.figures).children(h.span.class(mapStyles.figuresStrong).children(row.amount), ` · ${row.share}`),
               ),
           ),
-          options.more === null
-            ? null
-            : h.li
-                .key('(more)')
-                .attr('data-part', 'usage-share-more')
-                .class(mapStyles.row)
-                .children(
-                  h.span,
-                  h.span.class(mapStyles.name).children(`${options.more.count} more`),
-                  h.span.class(mapStyles.track),
-                  h.span.class(mapStyles.figures).children(h.span.class(mapStyles.figuresStrong).children(options.more.amount), ` · ${options.more.share}`),
-                ),
+          options.more !== null &&
+            h.li
+              .key('(more)')
+              .attr('data-part', 'usage-share-more')
+              .class(mapStyles.row)
+              .children(
+                h.span,
+                h.span.class(mapStyles.name).children(`${options.more.count} more`),
+                h.span.class(mapStyles.track),
+                h.span.class(mapStyles.figures).children(h.span.class(mapStyles.figuresStrong).children(options.more.amount), ` · ${options.more.share}`),
+              ),
         ),
     )
 }
@@ -494,12 +493,11 @@ const calendar = <M>(h: Html.H<M>, options: { readonly id: string; readonly week
           .attr('aria-label', day.title)
           .class(calendarStyles.cell)
           .children(
-            day.heat <= 0
-              ? null
-              : h.span
-                  .attr('aria-hidden', 'true')
-                  .class(calendarStyles.heat)
-                  .style({ opacity: String(0.15 + day.heat * 0.85) }),
+            !(day.heat <= 0) &&
+              h.span
+                .attr('aria-hidden', 'true')
+                .class(calendarStyles.heat)
+                .style({ opacity: String(0.15 + day.heat * 0.85) }),
             h.span.class(calendarStyles.day, day.heat > 0.55 ? calendarStyles.strong : '').children(day.day),
           ),
       ),

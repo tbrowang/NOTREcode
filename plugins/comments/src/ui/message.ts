@@ -386,40 +386,37 @@ const discussionView = (h: Html.H<CommentsMessage>, model: Model, discussion: { 
     .attr('data-discussion', root.id)
     .attr('data-resolved', resolved ? 'true' : 'false')
     .children(
-      folded ? null : commentView(h, model, root, false),
+      !folded && commentView(h, model, root, false),
       ...(folded ? [] : discussion.replies.map(reply => commentView(h, model, reply, true))),
       h.div.class(styles.actions).children(
-        resolved
-          ? h.span
-              .class(styles.resolvedLine)
-              .attr('data-discussion-resolved', '')
-              .children(h.span.class(iconMasks.circleCheck).attr('aria-hidden', 'true'), `Resolved${resolver}`)
-          : null,
-        resolved
-          ? h.button
-              .attr('type', 'button')
-              .class(`${buttonClasses.ghostXs} ${styles.folded}`)
-              .attr('data-discussion-fold', folded ? 'show' : 'hide')
-              .attr('aria-expanded', folded ? 'false' : 'true')
-              .on('click', CommentsMessage.ToggledResolved({ root: root.id }))
-              .children(h.span.class(styles.foldedText).children(folded ? root.text : 'Hide'))
-          : null,
-        model.canComment && !resolved
-          ? h.button
-              .attr('type', 'button')
-              .class(buttonClasses.ghostXs)
-              .attr('data-discussion-reply', root.id)
-              .on('click', CommentsMessage.Replying({ root: root.id }))
-              .children('Reply')
-          : null,
-        model.canComment
-          ? h.button
-              .attr('type', 'button')
-              .class(buttonClasses.ghostXs)
-              .attr('data-discussion-resolve', resolved ? 'reopen' : 'resolve')
-              .on('click', CommentsMessage.Resolved({ root: root.id, resolved: !resolved }))
-              .children(resolved ? 'Reopen' : 'Resolve')
-          : null,
+        resolved &&
+          h.span
+            .class(styles.resolvedLine)
+            .attr('data-discussion-resolved', '')
+            .children(h.span.class(iconMasks.circleCheck).attr('aria-hidden', 'true'), `Resolved${resolver}`),
+        resolved &&
+          h.button
+            .attr('type', 'button')
+            .class(`${buttonClasses.ghostXs} ${styles.folded}`)
+            .attr('data-discussion-fold', folded ? 'show' : 'hide')
+            .attr('aria-expanded', folded ? 'false' : 'true')
+            .on('click', CommentsMessage.ToggledResolved({ root: root.id }))
+            .children(h.span.class(styles.foldedText).children(folded ? root.text : 'Hide')),
+        model.canComment &&
+          !resolved &&
+          h.button
+            .attr('type', 'button')
+            .class(buttonClasses.ghostXs)
+            .attr('data-discussion-reply', root.id)
+            .on('click', CommentsMessage.Replying({ root: root.id }))
+            .children('Reply'),
+        model.canComment &&
+          h.button
+            .attr('type', 'button')
+            .class(buttonClasses.ghostXs)
+            .attr('data-discussion-resolve', resolved ? 'reopen' : 'resolve')
+            .on('click', CommentsMessage.Resolved({ root: root.id, resolved: !resolved }))
+            .children(resolved ? 'Reopen' : 'Resolve'),
       ),
     )
 }
@@ -450,30 +447,28 @@ const popoverView = (h: Html.H<CommentsMessage>, model: Model, comments: Readonl
             .on('click', CommentsMessage.Closed())
             .children(h.span.class(iconMasks.close).attr('aria-hidden', 'true')),
         ),
-      ordered.length === 0
-        ? null
-        : h.div.class(styles.body).children(
-            h.ol
-              .class(styles.discussions)
-              .attr('aria-label', 'Discussions')
-              .children(...ordered.map(entry => discussionView(h, model, entry))),
-          ),
+      ordered.length !== 0 &&
+        h.div.class(styles.body).children(
+          h.ol
+            .class(styles.discussions)
+            .attr('aria-label', 'Discussions')
+            .children(...ordered.map(entry => discussionView(h, model, entry))),
+        ),
       model.canComment
         ? h.div.class(styles.foot).children(
-            replyingTo === undefined
-              ? null
-              : h.div
-                  .class(styles.replying)
-                  .attr('data-comments', 'replying')
-                  .children(
-                    `Replying to ${nameOf(replyingTo)}`,
-                    h.button
-                      .attr('type', 'button')
-                      .class(buttonClasses.ghostXs)
-                      .attr('aria-label', 'Start a new discussion instead')
-                      .on('click', CommentsMessage.CancelledReply())
-                      .children('×'),
-                  ),
+            replyingTo !== undefined &&
+              h.div
+                .class(styles.replying)
+                .attr('data-comments', 'replying')
+                .children(
+                  `Replying to ${nameOf(replyingTo)}`,
+                  h.button
+                    .attr('type', 'button')
+                    .class(buttonClasses.ghostXs)
+                    .attr('aria-label', 'Start a new discussion instead')
+                    .on('click', CommentsMessage.CancelledReply())
+                    .children('×'),
+                ),
             h.div.class(styles.composer).children(
               h.textarea
                 .class(styles.field)
@@ -578,7 +573,7 @@ export const commentsComponent = Html.component({ name: 'MessageComments', model
     return h.span
       .class(styles.wrap)
       .attr('data-meta-pinned', open === 0 ? undefined : '')
-      .children(trigger, model.open ? popoverView(h, model, comments) : null)
+      .children(trigger, model.open && popoverView(h, model, comments))
   },
 })
 

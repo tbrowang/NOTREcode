@@ -3171,7 +3171,7 @@ const noticesView = <M>(h: Html.H<M>, model: ThreadViewModel, inputs: ThreadView
             .attr('id', errorId)
             .class(classes(inlineError, noticeStyles.error))
             .attr('role', 'alert')
-            .children(model.error, model.errorTag === '' ? false : SettingsFix(h, { key: `fix:${model.errorTag}`, props: { need: model.errorTag } })),
+            .children(model.error, model.errorTag !== '' && SettingsFix(h, { key: `fix:${model.errorTag}`, props: { need: model.errorTag } })),
         ]),
     ...(model.elsewhere === null || model.threadId !== ''
       ? []
@@ -3466,12 +3466,11 @@ const findView = <M>(h: Html.H<M>, model: ThreadViewModel, inputs: ThreadViewInp
                   .children(text)
               }),
             ),
-          match === undefined || match.callId !== ''
-            ? null
-            : h.div
-                .key(`find-marks:${inputs.panel}:${String(find.index)}:${String(model.messages.length)}:${String(model.shown)}`)
-                .class(findStyles.cleared)
-                .onMount(FindMarks({ root, query: find.query, messageId: match.messageId, occurrence: match.occurrence })),
+          !(match === undefined || match.callId !== '') &&
+            h.div
+              .key(`find-marks:${inputs.panel}:${String(find.index)}:${String(model.messages.length)}:${String(model.shown)}`)
+              .class(findStyles.cleared)
+              .onMount(FindMarks({ root, query: find.query, messageId: match.messageId, occurrence: match.occurrence })),
         ),
     )
 }
