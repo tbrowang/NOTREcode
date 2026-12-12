@@ -57,7 +57,8 @@ import { ExternalThreadHistory } from './history.ts'
 import { McpGatewayServers } from './mcp-gateway.ts'
 import { publishAgentOsc } from './notification.ts'
 import { KeeperClient, type Spooled } from './keeper/client.ts'
-import { type CliAnswer, type CliQuestion, type KeeperOptions, type PermissionRequest, runExternalProcess, type StartedCli, uuidsNamed } from './process.ts'
+import { type CliAnswer, type CliQuestion, type KeeperOptions, type PermissionRequest, runExternalProcess, type StartedCli } from './process.ts'
+import { SessionLines } from './session-lines.ts'
 import { cliModel } from './protocols.ts'
 import { runCodexAppServerTurn } from './protocol-codex-app-server.ts'
 import { vibeSubscriptionEnvironment } from './protocol-vibe.ts'
@@ -1112,7 +1113,7 @@ export const externalTurnBody = (deps: TurnDeps) => (input: ExternalTurnInput) =
         // restart). Only a steer the session actually read counts: a crash between posting it and writing it to the CLI
         // leaves one that will never be answered.
         const spool = yield* KeeperClient.readSpool({ home, runId: start.keeperId }).pipe(withPlatform)
-        const read = new Set(Option.match(spool, { onNone: () => [], onSome: each => each.lines.flatMap(line => uuidsNamed(line.text)) }))
+        const read = new Set(Option.match(spool, { onNone: () => [], onSome: each => each.lines.flatMap(line => SessionLines.uuidsNamed(line.text)) }))
         const steered = ExternalThreadHistory.steeredFor(history, runId).filter(uuid => read.has(uuid))
         const resume = steered.length === 0 ? start : { ...start, uuids: [...start.uuids, ...steered] }
         const result = yield* runExternalProcess(deps.spawner, {

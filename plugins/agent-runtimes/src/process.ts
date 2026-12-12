@@ -14,6 +14,7 @@ import {
   type McpGatewayServer,
 } from '@notrecode/agent-runtime-contracts'
 import { KeeperClient, type Spooled } from './keeper/client.ts'
+import { SessionLines } from './session-lines.ts'
 import { ClaudeSessions } from './claude-session.ts'
 import { KeeperTurns } from './keeper/turns.ts'
 import type { KeeperRecord } from './keeper/wire.ts'
@@ -90,25 +91,6 @@ interface WarmStart {
 }
 
 /**
- * The warm-session lines that move a message: a result names the messages it answered (`user_message_uuids`; a
- * background task's wake names none), and `command_lifecycle` says one of them started (claude 2.1.332, recorded).
- */
-const decodeSessionLine = Schema.decodeUnknownOption(
-  Schema.fromJsonString(
-    Schema.Union([
-      Schema.Struct({ type: Schema.Literal('result'), user_message_uuids: Schema.optionalKey(Schema.Array(Schema.String)) }),
-      Schema.Struct({ type: Schema.Literal('command_lifecycle'), command_uuid: Schema.String, state: Schema.String }),
-      Schema.Struct({
-        type: Schema.Literal('system'),
-        subtype: Schema.String,
-        task_id: Schema.optionalKey(Schema.String),
-        tasks: Schema.optionalKey(Schema.Array(Schema.Struct({ task_id: Schema.String }))),
-      }),
-    ]),
-  ),
-)
-
-/**
  * Where each message a warm turn wrote is: started by the CLI (`delivered`) and answered by a result (`applied`). The
  * turn settles once every message it wrote, its own and the steers that joined it, is answered.
  */
@@ -133,7 +115,7 @@ const makeTracker = Effect.fn('claude session tracker')(function* (uuids: Readon
   /** The session's lines before this turn read any: they say which tasks already run. */
   const seed = (texts: ReadonlyArray<string>) => {
     for (const text of texts) {
-      const line = decodeSessionLine(text)
+      const line = SessionLines.decode(text)
       if (Option.isSome(line) && line.value.type === 'system') countTasks(line.value)
     }
   }
@@ -149,7 +131,7 @@ const makeTracker = Effect.fn('claude session tracker')(function* (uuids: Readon
   /** Moves the messages a line names; true once every tracked message has its result. */
   const observe = (text: string) =>
     Effect.gen(function* () {
-      const line = decodeSessionLine(text)
+      const line = SessionLines.decode(text)
       if (Option.isNone(line)) return false
       if (line.value.type === 'system') {
         countTasks(line.value)
@@ -176,16 +158,7 @@ const makeTracker = Effect.fn('claude session tracker')(function* (uuids: Readon
   return { expect, observe, seed, running: () => [...running], ended: () => [...ended] }
 })
 
-/** The messages a warm-session line names: the one a `command_lifecycle` moves, or the ones a result answered. */
-export const uuidsNamed = (text: string): ReadonlyArray<string> => {
-  const line = decodeSessionLine(text)
-  if (Option.isNone(line)) return []
-  if (line.value.type === 'command_lifecycle') return [line.value.command_uuid]
-  if (line.value.type === 'result') return line.value.user_message_uuids ?? []
-  return []
-}
-
-export interface ProcessRequest<E> {
+/** The messages a warm-session line names: the one a `command_lifecycle` moves, or the ones a result answered. */ export interface ProcessRequest<E> {
   readonly binary: string
   /** Extra arguments from the runtime settings, before the protocol's own flags. */
   readonly extraArgs: ReadonlyArray<string>
@@ -601,11 +574,11 @@ export const runExternalProcess = <E>(
             onNone: () => [],
             onSome: spool => spool.lines.filter(line => line.seq <= (resume?.after ?? spool.lines.length)),
           })
-          const firstTaken = prior.findIndex(line => uuidsNamed(line.text).some(uuid => tracked.includes(uuid)))
+          const firstTaken = prior.findIndex(line => SessionLines.uuidsNamed(line.text).some(uuid => tracked.includes(uuid)))
           // The lines this turn does not read itself: up to its wake line, or up to the first one that took its messages.
           const before = wake !== undefined ? prior.filter(line => line.seq <= wake.after) : firstTaken < 0 ? prior : prior.slice(0, firstTaken)
           tracker?.seed(before.map(line => line.text))
-          const taken = new Set(firstTaken < 0 ? [] : prior.slice(firstTaken).flatMap(line => uuidsNamed(line.text)))
+          const taken = new Set(firstTaken < 0 ? [] : prior.slice(firstTaken).flatMap(line => SessionLines.uuidsNamed(line.text)))
           /** The last spool line this turn already read: a live attach goes on from it, so no line falls in between. */
           let readThrough: number | null = null
           if (firstTaken >= 0 && tracker !== undefined) {
