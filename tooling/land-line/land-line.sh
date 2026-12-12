@@ -125,7 +125,20 @@ CC=$(timeout 900 node --run captures:check 2>&1 | tail -3); echo "$B: captures: 
 MISSING=$(node tooling/plans-check/main.ts --revset "main@origin..$T" 2>&1 | grep -c 'missing-changelog' || true)
 [ "${MISSING:-0}" != 0 ] && echo "$B: WARNING $MISSING revision(s) without a Changelog: line (node tooling/plans-check/main.ts --revset 'main@origin..$T' lists them)"
 jj new main@origin >/dev/null 2>&1
-case "$CC" in *"every committed capture"*) ;; *) echo "$B: STALE captures, not landing"; echo "$CC"; exit 3 ;; esac
+# A capture-repair line passes the hold (`capture-hold.sh` holds the one rule): the line whose own change retakes or
+# repairs the captures must never be held by the staleness it exists to end. Without that, main's stale captures hold
+# every line, the repair line among them, and nothing can refresh them (2026-12-12: the burst deadlocked that way). Any
+# other line is refused as before while main's captures are stale.
+CAPTURE_REPAIR="$HERE/capture-hold.sh"
+case "$CC" in
+  *"every committed capture"*) ;;
+  *)
+    if [ -f "$CAPTURE_REPAIR" ] && jj diff --name-only "main@origin..$T" 2>/dev/null | bash "$CAPTURE_REPAIR" "$B"; then
+      echo "$B: STALE captures, but this line repairs them (bookmark or changed files): passing the hold"
+    else
+      echo "$B: STALE captures, not landing"; echo "$CC"; exit 3
+    fi ;;
+esac
 
 jj bookmark set "$B" -r "$T" --allow-backwards >/dev/null 2>&1
 jj git push -b "$B" >/dev/null 2>&1 || { echo "$B: push refused"; exit 4; }

@@ -45,7 +45,9 @@ process probes to match `tooling/land-line/land-line.sh` before switching wrappe
 7. **Retakes stale captures**: each group `node --run captures:check` names as `panel:<x>` or `scene:<plugin>` is retaken
    one at a time (`proofs:generate -- --group panel:<x>`, or the scene captures with `NOTRECODE_SCENE_PLUGINS=<plugin>`) and
    committed as `test(web): retake … on today's main`; a group of another kind, or one still stale after its retake,
-   refuses the line.
+   refuses the line. A line whose own change retakes or repairs the captures is not held by that staleness
+   ([`capture-hold.sh`](capture-hold.sh)): otherwise the staleness the line exists to end would hold the repair too
+   (2026-12-12: the burst deadlocked that way), while a UI fix is still refused over pictures that no longer show it.
 8. **Pushes** the tip as `<bookmark>` and **enqueues** it (`landq.sh enqueue`, [tooling/land-queue](../land-queue/README.md)),
    then returns: it never waits on the lander. A detached follower waits for the entry's verdict, writes it to
    `$NOTRECODE_FLEET_DIR/landq/follow-<seq>-<bookmark>.log` and runs `LAND_LINE_AFTER_LAND` or `LAND_LINE_ON_REFUSAL`. On
@@ -65,7 +67,7 @@ process probes to match `tooling/land-line/land-line.sh` before switching wrappe
 
 Machine names, addresses and paths live in those variables, never in this directory.
 
-Exit codes: 0 queued (or landed with `LAND_LINE_WAIT=1`), 1 bad tip, 2 conflicts left, 3 captures still stale after the retake, 4 push refused or
+Exit codes: 0 queued (or landed with `LAND_LINE_WAIT=1`), 1 bad tip, 2 conflicts left, 3 captures still stale after the retake (a capture-repair line passes that hold, `capture-hold.sh`), 4 push refused or
 not enqueued, 5 the lander refused (`LAND_LINE_WAIT=1`), 64 usage.
 
 Provenance: ported from the lead's scratch `land1.sh` (2026-12-06). Its two merge resolvers (`union.py` for Markdown
