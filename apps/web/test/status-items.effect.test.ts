@@ -21,8 +21,8 @@ import { bootShell, commandMessages, shellRegistry, until } from './fixtures/she
 const DemoMessage = UiSchema.TaggedEnum({ Drew: {} })
 
 const demoBody = (text: string): Body<ShellBodyRequirements> => ({
-  component: Html.component({ name: 'Demo', model: Schema.Struct({}), message: DemoMessage, events: IslandEvents }).make({
-    init: () => ({}),
+  component: Html.component({ name: 'Demo', model: Schema.Null, message: DemoMessage, events: IslandEvents }).make({
+    init: () => null,
     update: { Drew: $ => $ },
     view: h => h.span.attr('data-demo', '').children(text),
   }),

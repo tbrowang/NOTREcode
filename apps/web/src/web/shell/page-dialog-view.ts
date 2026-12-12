@@ -73,13 +73,13 @@ const styles = {
 const PageDialogDef = Html.component({
   name: 'PageDialog',
   props: PageDialogProps,
-  model: Schema.Struct({}),
+  model: Schema.Null,
   message: PageDialogMessage,
   events: PageDialogEvents,
 })
 
 export const PageDialogView = PageDialogDef.make({
-  init: () => ({}),
+  init: () => null,
   update: { Answered: ($, { choice }) => $.emit(PageDialogEvents.Answered({ choice })) },
   view: h => {
     const options = {

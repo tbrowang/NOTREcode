@@ -309,7 +309,7 @@ const itemOf = (entry: Entry) =>
 const TabMenuDef = Html.component({
   name: 'TabMenu',
   props: TabMenuProps,
-  model: Schema.Struct({}),
+  model: Schema.Null,
   message: TabMenuMessage,
   events: TabMenuEvents,
   // The header chips the thread's ⋯ carries above its entries: drawn by the shell, the plugins' own islands.
@@ -317,7 +317,7 @@ const TabMenuDef = Html.component({
 })
 
 export const TabMenuView = TabMenuDef.make({
-  init: () => ({}),
+  init: () => null,
   update: {
     Picked: ($, { value }) => {
       const command = commandOf($.props.facts, value)

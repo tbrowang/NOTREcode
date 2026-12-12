@@ -74,13 +74,13 @@ type MenuParts = Component.Headless.Parts<typeof Menu>
 const StatusMenuDef = Html.component({
   name: 'StatusMenu',
   props: StatusMenuProps,
-  model: Schema.Struct({}),
+  model: Schema.Null,
   message: StatusMenuMessage,
   events: StatusMenuEvents,
 })
 
 export const StatusMenuView = StatusMenuDef.make({
-  init: () => ({}),
+  init: () => null,
   update: {
     Picked: ($, { value }) => {
       const item = $.props.items.find(entry => entry.id === value)

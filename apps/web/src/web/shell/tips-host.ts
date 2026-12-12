@@ -7,8 +7,8 @@ import { Tips } from './tips.ts'
 const tipsMount = Tips({}).pipe(Mount.map(() => Component.noop))
 
 /** The page's tooltip host (`tips.ts`), a lazy component so the first frame does not carry it. */
-export const TipsHost = Html.component({ name: 'TipsHost', model: Schema.Struct({}), message: UiSchema.TaggedEnum({ Placed: {} }) }).make({
-  init: $ => $.set({}),
+export const TipsHost = Html.component({ name: 'TipsHost', model: Schema.Null, message: UiSchema.TaggedEnum({ Placed: {} }) }).make({
+  init: $ => $.set(null),
   update: { Placed: $ => $ },
   view: h => h.div.attr('data-shell-tips', '').onMount(tipsMount),
 })

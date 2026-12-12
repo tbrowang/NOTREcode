@@ -101,14 +101,14 @@ const SettingsDialogUiEvents = UiSchema.TaggedEnum({
 const SettingsDialogDef = Html.component({
   name: 'SettingsDialog',
   props: SettingsDialogProps,
-  model: Schema.Struct({}),
+  model: Schema.Null,
   message: SettingsDialogUiMessage,
   events: SettingsDialogUiEvents,
   slots: ['sections'],
 })
 
 export const SettingsDialog = SettingsDialogDef.make({
-  init: () => ({}),
+  init: () => null,
   update: {
     RequestedOpen: $ => $.emit(SettingsDialogUiEvents.RequestedOpen()),
     RequestedClose: $ => $.emit(SettingsDialogUiEvents.RequestedClose()),

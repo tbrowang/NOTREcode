@@ -70,8 +70,8 @@ const HostMessage = UiSchema.TaggedEnum({ Emitted: {} })
 const twoPanels = (thread: string) => {
   const across = panelBody('p8', {})
   const pinned = panelBody('p9', { thread })
-  return Html.component({ name: 'TwoQuestionsPanels', model: Schema.Struct({}), message: HostMessage }).make({
-    init: () => ({}),
+  return Html.component({ name: 'TwoQuestionsPanels', model: Schema.Null, message: HostMessage }).make({
+    init: () => null,
     update: { Emitted: $ => $ },
     view: h =>
       h.div.children(

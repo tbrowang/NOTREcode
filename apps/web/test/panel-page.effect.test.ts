@@ -53,11 +53,11 @@ const TestPage = Html.component({
     kindId: Schema.String,
     pageColumn: Schema.optionalKey(Schema.Union([Schema.Literals(['page', 'lane']), Schema.Literal(false)])),
   }),
-  model: Schema.Struct({}),
+  model: Schema.Null,
   message: PreviewMessage,
   events: PreviewEvents,
 }).make({
-  init: () => ({}),
+  init: () => null,
   update: {},
   view: h =>
     PanelPage(h, {

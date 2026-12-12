@@ -499,8 +499,8 @@ const frameBody = (options: {
       }),
     ),
   )
-  const component = Html.component({ name: 'LayoutFrame', model: Schema.Struct({}), message: FrameMessage, events: FrameEvents }).make({
-    init: () => ({}),
+  const component = Html.component({ name: 'LayoutFrame', model: Schema.Null, message: FrameMessage, events: FrameEvents }).make({
+    init: () => null,
     update: { AskedOpen: ($, request) => $.emit(FrameEvents.OpenPanel(request)) },
     view: h =>
       h.iframe

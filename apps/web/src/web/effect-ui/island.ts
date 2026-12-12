@@ -60,10 +60,10 @@ export const mountIsland = <Props, Events, R>(options: MountIslandOptions<Props,
     )
     const Island = Html.component({
       name: 'Island',
-      model: Schema.Struct({}),
+      model: Schema.Null,
       message: IslandMessage,
     }).make({
-      init: () => ({}),
+      init: () => null,
       update: { Emitted: ($, { event }) => $.run(ForwardEvent.make({ event })) },
       view: h => options.component(h, { props: options.props, onEmit: event => IslandMessage.Emitted({ event }) }),
     })

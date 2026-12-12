@@ -8,8 +8,8 @@ import { mountIsland } from '../src/web/effect-ui/island.ts'
 const TinyMessage = UiSchema.TaggedEnum({ ClickedPress: {} })
 const TinyEvents = UiSchema.TaggedEnum({ Pressed: {} })
 
-const Tiny = Html.component({ name: 'Tiny', model: Schema.Struct({}), message: TinyMessage, events: TinyEvents }).make({
-  init: () => ({}),
+const Tiny = Html.component({ name: 'Tiny', model: Schema.Null, message: TinyMessage, events: TinyEvents }).make({
+  init: () => null,
   update: { ClickedPress: $ => $.emit(TinyEvents.Pressed()) },
   view: h => h.button.on('click', TinyMessage.ClickedPress()).children('Press'),
 })

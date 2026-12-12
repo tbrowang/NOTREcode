@@ -193,8 +193,8 @@ const ProbeMessage = UiSchema.TaggedEnum({ Drew: {} })
 
 /** A panel body that draws one fixed text, as a plugin's module does. */
 const labelBody = (text: string): Body<ShellBodyRequirements> => ({
-  component: Html.component({ name: 'Probe', model: Schema.Struct({}), message: ProbeMessage, events: IslandEvents }).make({
-    init: () => ({}),
+  component: Html.component({ name: 'Probe', model: Schema.Null, message: ProbeMessage, events: IslandEvents }).make({
+    init: () => null,
     update: { Drew: $ => $ },
     view: h => h.p.attr('data-probe', '').children(text),
   }),

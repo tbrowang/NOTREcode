@@ -49,8 +49,8 @@ const HostMessage = UiSchema.TaggedEnum({ Emitted: {} })
 const twoFilesPanels = (thread: string) => {
   const left = panelIn('p8', thread)
   const right = panelIn('p9', thread)
-  return Html.component({ name: 'TwoFilesPanels', model: Schema.Struct({}), message: HostMessage }).make({
-    init: () => ({}),
+  return Html.component({ name: 'TwoFilesPanels', model: Schema.Null, message: HostMessage }).make({
+    init: () => null,
     update: { Emitted: $ => $ },
     view: h =>
       h.div.children(

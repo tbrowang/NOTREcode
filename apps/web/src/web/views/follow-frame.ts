@@ -221,7 +221,7 @@ export const FollowTagChipEvents = UiSchema.TaggedEnum({ Restore: {} })
 const FollowTagChipDef = Html.component({
   name: 'FollowTagChip',
   props: Schema.Struct({ name: Schema.String, color: Schema.NullOr(Schema.String) }),
-  model: Schema.Struct({}),
+  model: Schema.Null,
   message: FollowTagChipMessage,
   events: FollowTagChipEvents,
 })
@@ -232,7 +232,7 @@ const FollowTagChipDef = Html.component({
  * ends the follow — the × beside it, once restored, is what stops it.
  */
 export const FollowTagChip = FollowTagChipDef.make({
-  init: $ => $.set({}),
+  init: $ => $.set(null),
   update: { Pressed: $ => $.emit(FollowTagChipEvents.Restore()) },
   view: h =>
     h.button

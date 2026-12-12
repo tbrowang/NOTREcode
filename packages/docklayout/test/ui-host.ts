@@ -107,8 +107,8 @@ const LabelMessage = UiSchema.TaggedEnum({ Pressed: {} })
 
 /** A body that draws one fixed text and, pressed, asks the layout to open a thread. */
 export const labelBody = (text: string): Body<IslandParams> => ({
-  component: Html.component({ name: 'LabelBody', model: Schema.Struct({}), message: LabelMessage, events: IslandEvents }).make({
-    init: () => ({}),
+  component: Html.component({ name: 'LabelBody', model: Schema.Null, message: LabelMessage, events: IslandEvents }).make({
+    init: () => null,
     update: { Pressed: $ => $.emit(IslandEvents.OpenPanel({ kind: 'thread', params: { threadId: 'from-body' } })) },
     view: h => h.button.attr('data-label', '').on('click', LabelMessage.Pressed()).children(text),
   }),

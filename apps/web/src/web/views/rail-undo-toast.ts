@@ -26,13 +26,13 @@ const RailUndoEvents = UiSchema.TaggedEnum({ Undo: {} })
 const RailUndoDef = Html.component({
   name: 'RailUndo',
   props: Schema.Struct({ title: Schema.String, last: Schema.NullOr(Schema.Literals(['left', 'right'])) }),
-  model: Schema.Struct({}),
+  model: Schema.Null,
   message: RailUndoMessage,
   events: RailUndoEvents,
 })
 
 export const RailUndo = RailUndoDef.make({
-  init: $ => $.set({}),
+  init: $ => $.set(null),
   update: { PressedUndo: $ => $.emit(RailUndoEvents.Undo()) },
   view: h =>
     h.div

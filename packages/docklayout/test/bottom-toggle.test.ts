@@ -19,8 +19,8 @@ import { appeared, layoutHost, memoryStore, registerDemoKinds } from './ui-host.
  */
 const AlertMessage = UiSchema.TaggedEnum({ Pressed: {} })
 const alertBody = {
-  component: Html.component({ name: 'AlertBody', model: Schema.Struct({}), message: AlertMessage, events: IslandEvents }).make({
-    init: () => ({}),
+  component: Html.component({ name: 'AlertBody', model: Schema.Null, message: AlertMessage, events: IslandEvents }).make({
+    init: () => null,
     update: { Pressed: $ => $.emit(IslandEvents.Alerted({ message: 'The shell exited with code 1.' })) },
     view: h => h.button.attr('data-alert-body', '').on('click', AlertMessage.Pressed()).children('fail'),
   }),

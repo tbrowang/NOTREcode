@@ -30,6 +30,7 @@
     "notrecode/no-database-row-spread": "error",
     "notrecode/no-deeply-nested-ternary": "error",
     "notrecode/no-secure-context-api": "error",
+    "notrecode/use-null-for-a-model-without-state": "error",
     "notrecode/sorted-pin": "error"
   },
   "ignorePatterns": [

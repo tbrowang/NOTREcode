@@ -80,6 +80,7 @@
     "notrecode/no-raw-response-json-assertion": "error",
     "notrecode/no-database-row-spread": "error",
     "notrecode/no-secure-context-api": "error",
+    "notrecode/use-null-for-a-model-without-state": "error",
     "notrecode/no-raw-error-in-effect": "error",
     "notrecode/no-cause-dropping-catch": "error",
     "notrecode/effect-span-name-format": "warn",

@@ -79,13 +79,13 @@ type MenuParts = Component.Headless.Parts<typeof Menu>
 const HistoryMenuDef = Html.component({
   name: 'HistoryMenu',
   props: HistoryProps,
-  model: Schema.Struct({}),
+  model: Schema.Null,
   message: HistoryMessage,
   events: HistoryEvents,
 })
 
 export const HistoryMenuView = HistoryMenuDef.make({
-  init: () => ({}),
+  init: () => null,
   update: {
     Picked: ($, { value }) => $.emit(HistoryEvents.Picked({ value })),
     Closed: $ => $.emit(HistoryEvents.Closed()),

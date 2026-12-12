@@ -45,13 +45,13 @@ const styles = {
 const SetupNoticeDef = Html.component({
   name: 'SetupNotice',
   props: SetupNoticeProps,
-  model: Schema.Struct({}),
+  model: Schema.Null,
   message: UiSchema.TaggedEnum({}),
   events: UiSchema.TaggedEnum({}),
 })
 
 export const SetupNotice = SetupNoticeDef.make({
-  init: $ => $.set({}),
+  init: $ => $.set(null),
   update: {},
   view: h =>
     h.div

@@ -1235,8 +1235,8 @@ describe('Settings › Config on Effect UI', () => {
 
     /** A control a test plugin contributes: a marker, so the form's draw decision reads in the DOM. */
     const fixtureControl = (id: string): Body<ShellBodyRequirements> => ({
-      component: Html.component({ name: `FixtureControl:${id}`, model: Schema.Struct({}), message: UiSchema.TaggedEnum({}) }).make({
-        init: () => ({}),
+      component: Html.component({ name: `FixtureControl:${id}`, model: Schema.Null, message: UiSchema.TaggedEnum({}) }).make({
+        init: () => null,
         update: {},
         view: h => h.span.attr('data-fixture-control', id),
       }),

@@ -74,10 +74,10 @@ const entriesOf = (revealable: boolean): ReadonlyArray<{ readonly value: ImageAc
   ...(revealable ? [{ value: 'reveal' as const, label: revealLabel, icon: folderMask }] : []),
 ]
 
-const ImageMenuDef = Html.component({ name: 'ImageMenu', props: ImageMenuProps, model: Schema.Struct({}), message: ImageMenuMessage, events: ImageMenuEvents })
+const ImageMenuDef = Html.component({ name: 'ImageMenu', props: ImageMenuProps, model: Schema.Null, message: ImageMenuMessage, events: ImageMenuEvents })
 
 export const ImageMenu = ImageMenuDef.make({
-  init: () => ({}),
+  init: () => null,
   update: {
     Picked: ($, { action }) => $.emit(ImageMenuEvents.Picked({ action })),
     Closed: $ => $.emit(ImageMenuEvents.Closed()),

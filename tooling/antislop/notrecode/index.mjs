@@ -4,7 +4,10 @@
  *     DSH-only rules (Host files, Cordis, dshx plugin factories) left out and the path scope rewritten for
  *     packages/plugins/apps;
  *   - ast-grep rules from emilint (`tooling/antislop/ast-grep/rules/*.yml`) ported to Oxlint so notrecode keeps one
- *     checker (the antislop skill: one implementation per rule).
+ *     checker (the antislop skill: one implementation per rule);
+ *   - `use-null-for-a-model-without-state` from effect-traits (`oxlint/effect-ui/`, rule adopted in the
+ *     effect-traits pick list §4 item 1; that repository has no LICENSE file, so the rule is reimplemented here on
+ *     notrecode's helpers from its published source, with the source URL and commit recorded next to the rule).
  * Adopt/adapt/reject log: .agents/skills/adopt-from-reference/references/dshfiles-lint.md.
  * Fixtures: tooling/antislop/notrecode/fixtures/{bad,good}; check with `pnpm run lint:repo-rules`.
  */
@@ -672,6 +675,37 @@ const plugin = {
             const object = node.object?.type === 'MemberExpression' ? memberName(node.object) : node.object?.type === 'Identifier' ? node.object.name : undefined
             if (object === 'crypto' && (name === 'randomUUID' || name === 'subtle')) report(node)
             if (object === 'navigator' && name === 'clipboard') report(node)
+          },
+        }
+      },
+    },
+    /**
+     * A component with no state gives its Model `Schema.Null` and has `init` return `null`: `Schema.Struct({})` types
+     * the Model as `{}`, which accepts any value but `null` and `undefined`, so it checks nothing.
+     * Source: effect-traits `oxlint/effect-ui/use-null-for-a-model-without-state.ts` at `b85cebc`
+     * (https://github.com/devinjameson/effect-traits/blob/b85cebc/oxlint/effect-ui/use-null-for-a-model-without-state.ts).
+     * License: the upstream repository ships no LICENSE file (research note
+     * `lead-tools/effect-traits-2026-12-12.md` §6.1), so this is a reimplementation on notrecode's own AST helpers, not
+     * a verbatim copy, and it reports the same shape the upstream rule reports.
+     */
+    'use-null-for-a-model-without-state': {
+      create(context) {
+        const check = property => {
+          const key = property.computed ? staticString(property.key) : property.key?.type === 'Identifier' ? property.key.name : undefined
+          if (key !== 'model') return
+          const model = property.value
+          if (model.type !== 'CallExpression' || model.callee.type !== 'MemberExpression' || memberName(model.callee) !== 'Struct') return
+          const [fields, ...rest] = model.arguments
+          if (rest.length > 0 || fields?.type !== 'ObjectExpression' || fields.properties.length > 0) return
+          context.report({
+            node: model,
+            message:
+              'A component without state has `model: Schema.Null` and `init` returning `null`, not `Schema.Struct({})`: `{}` accepts any value, so it checks nothing (use-null-for-a-model-without-state).',
+          })
+        }
+        return {
+          ObjectExpression(node) {
+            for (const property of node.properties) if (property.type === 'Property') check(property)
           },
         }
       },

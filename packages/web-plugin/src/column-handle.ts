@@ -109,13 +109,13 @@ const styles = {
 const ColumnHandleDef = Html.component({
   name: 'ColumnHandle',
   props: ColumnHandleProps,
-  model: Schema.Struct({}),
+  model: Schema.Null,
   message: ColumnHandleMessage,
   events: ColumnHandleEvents,
 })
 
 export const ColumnHandle = ColumnHandleDef.make({
-  init: $ => $.set({}),
+  init: $ => $.set(null),
   update: {
     Resized: ($, { width }) => $.emit(ColumnHandleEvents.Resized({ width })),
   },

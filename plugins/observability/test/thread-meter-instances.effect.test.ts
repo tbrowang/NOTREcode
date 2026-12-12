@@ -55,8 +55,8 @@ const HostMessage = UiSchema.TaggedEnum({ Emitted: {} })
 const twoMeters = () => {
   const first = meterIn('p1', 'th-1')
   const second = meterIn('p2', 'th-2')
-  return Html.component({ name: 'TwoThreadMeters', model: Schema.Struct({}), message: HostMessage }).make({
-    init: () => ({}),
+  return Html.component({ name: 'TwoThreadMeters', model: Schema.Null, message: HostMessage }).make({
+    init: () => null,
     update: { Emitted: $ => $ },
     view: h =>
       h.div.children(

@@ -29,8 +29,8 @@ const graphModule = `export default api => {
     OpenPanel: { kind: api.Schema.String, params: api.Schema.Record(api.Schema.String, api.Schema.Json) },
   })
   const Message = api.ui.UiSchema.TaggedEnum({ Pressed: {} })
-  const View = api.html.Html.component({ name: 'GraphView', model: api.Schema.Struct({}), message: Message, events: Events }).make({
-    init: () => ({}),
+  const View = api.html.Html.component({ name: 'GraphView', model: api.Schema.Null, message: Message, events: Events }).make({
+    init: () => null,
     update: { Pressed: $ => $.emit(Events.OpenPanel({ kind: 'thread', params: { threadId: 't1' } })) },
     view: h => h.button.on('click', Message.Pressed()).children('Open'),
   })
