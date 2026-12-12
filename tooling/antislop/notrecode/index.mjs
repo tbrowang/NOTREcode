@@ -376,6 +376,51 @@ const leadingComments = (node, sourceCode) => {
   return []
 }
 
+/**
+ * `notrecode/keep-effect-import-names`: ported from `effect/keep-effect-import-names` in devinjameson/effect-traits,
+ * <https://github.com/devinjameson/effect-traits/blob/b85cebc/oxlint/effect/keep-effect-import-names.ts> (read at commit
+ * `b85cebc`, 2026-12-12), from the trait of the same name. Provenance and license: upstream ships no LICENSE file, so
+ * this port keeps the rule's behaviour only, rewritten in this plugin's style, and records the source here; ask upstream
+ * for a license before copying more of its rules (lead-tools/effect-traits-2026-12-12.md, risk 1).
+ * Why: in a file that imports Effect's `Array`, `String` or `Record`, the bare name must mean the Effect module, so the
+ * native one is written `globalThis.Array`; one name never means two things two files apart.
+ */
+const effectSharedNames = new Set(['Array', 'BigInt', 'Boolean', 'Function', 'Iterable', 'Number', 'Record', 'RegExp', 'Request', 'String', 'Symbol'])
+
+/** Effect's `Iterable` and `Record` are types here: a type position is out of scope (upstream reads it the same way). */
+const effectTypeOnlyNames = new Set(['Iterable', 'Record'])
+
+const isEffectModuleSource = source => typeof source === 'string' && /^effect(?:\/|$)/u.test(source)
+
+const effectModuleOf = source => source.split('/').at(-1) ?? source
+
+const expressionWrappers = new Set(['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression', 'TSTypeAssertion', 'TSInstantiationExpression'])
+
+const isInTypePosition = node => {
+  const parent = node.parent
+  if (parent === undefined || parent === null) return false
+  if (expressionWrappers.has(parent.type)) return false
+  return parent.type.startsWith('TS')
+}
+
+const isPropertyNameNode = node => {
+  const parent = node.parent
+  if (parent?.type === 'MemberExpression') return parent.property === node && !parent.computed
+  if (parent?.type === 'Property' || parent?.type === 'MethodDefinition' || parent?.type === 'PropertyDefinition') return parent.key === node && !parent.computed
+  return false
+}
+
+/** A local binding of that name (a parameter, a `const String = …`) is the binding's, not the global's. */
+const isDeclaredInScope = (context, node, name) => {
+  for (let scope = context.sourceCode.getScope(node); scope !== null && scope !== undefined; scope = scope.upper) {
+    const variable = scope.set.get(name)
+    if (variable !== undefined && variable.defs.length > 0) return true
+  }
+  return false
+}
+
+const importedNameOf = specifier => (specifier.imported.type === 'Identifier' ? specifier.imported.name : `${specifier.imported.value}`)
+
 /** Byte order of the entry source text: the same key a reviewer reads, and the one an autofix can move without decoding it. */
 const pinnedKey = (sourceCode, entry) => sourceCode.getText().slice(entry.start, entry.end).replaceAll(/\s+/gu, ' ').trim()
 
@@ -706,6 +751,50 @@ const plugin = {
         return {
           ObjectExpression(node) {
             for (const property of node.properties) if (property.type === 'Property') check(property)
+          },
+        }
+      },
+    },
+    'keep-effect-import-names': {
+      create(context) {
+        const importedFromEffect = new Set()
+        return {
+          Program(program) {
+            for (const statement of program.body) {
+              if (statement.type !== 'ImportDeclaration' || !isEffectModuleSource(statement.source.value)) continue
+              for (const specifier of statement.specifiers) {
+                if (specifier.type === 'ImportSpecifier') importedFromEffect.add(importedNameOf(specifier))
+                else if (specifier.type === 'ImportNamespaceSpecifier') importedFromEffect.add(effectModuleOf(statement.source.value))
+              }
+            }
+          },
+          ImportDeclaration(node) {
+            const source = node.source.value
+            if (!isEffectModuleSource(source)) return
+            for (const specifier of node.specifiers) {
+              if (specifier.type === 'ImportSpecifier') {
+                const name = importedNameOf(specifier)
+                if (!effectSharedNames.has(name) || specifier.local.name === name) continue
+                context.report({
+                  node: specifier,
+                  message: `Import Effect's \`${name}\` as \`${name}\`, not \`${specifier.local.name}\`: write the native one as \`globalThis.${name}\` (keep-effect-import-names).`,
+                })
+              } else if (specifier.type === 'ImportNamespaceSpecifier') {
+                const name = effectModuleOf(source)
+                if (!effectSharedNames.has(name) || specifier.local.name === name) continue
+                context.report({
+                  node: specifier,
+                  message: `Import "${source}" as \`${name}\`, not \`${specifier.local.name}\`: write the native one as \`globalThis.${name}\` (keep-effect-import-names).`,
+                })
+              }
+            }
+          },
+          Identifier(node) {
+            if (!importedFromEffect.has(node.name) || effectTypeOnlyNames.has(node.name)) return
+            if (isInTypePosition(node) || isPropertyNameNode(node)) return
+            if (node.parent?.type === 'ImportSpecifier' || node.parent?.type === 'ImportNamespaceSpecifier') return
+            if (isDeclaredInScope(context, node, node.name)) return
+            context.report({ node, message: `This file imports Effect's \`${node.name}\`, so write the native one as \`globalThis.${node.name}\` (keep-effect-import-names).` })
           },
         }
       },

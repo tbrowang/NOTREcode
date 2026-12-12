@@ -13,7 +13,7 @@ import {
   uiExposure,
 } from '@notrecode/runtime'
 import { webLogin, webRequestAccess } from '@notrecode/web-auth/contracts'
-import { Array as Arr, Config, Deferred, Effect, Exit, Option, Path, PubSub, Ref, Schedule, Schema, Stdio, Stream } from 'effect'
+import { Array, Config, Deferred, Effect, Exit, Option, Path, PubSub, Ref, Schedule, Schema, Stdio, Stream } from 'effect'
 import { browserOpen, type BrowserOpener } from '../browser-open.ts'
 import { cliErrors, type CliFailure } from '../errors.ts'
 import { exposedManifest } from '../exposed/manifest.ts'
@@ -397,7 +397,7 @@ export const runServe = (options: ServeOptions) =>
     }
     const takeover = options.successor === true
     // Either owner going away ends the server: the pipe a bundle proof hands it, or the test run that spawned it.
-    const losses = Arr.getSomes([pipeLoss, yield* testOwnerLoss])
+    const losses = Array.getSomes([pipeLoss, yield* testOwnerLoss])
     const ownerLoss = losses.length === 0 ? Option.none<Effect.Effect<void>>() : Option.some(Effect.raceAll(losses))
     const serving = Effect.gen(function* () {
       // The token/config check runs before the runtime boots: a public bind with no tokens refuses at once.

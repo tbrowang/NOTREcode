@@ -2,7 +2,7 @@ import { contribute, CurrentInvocation, Kernel, KernelHandle, ParticipantSchema,
 import { runsGet, runsKinds, runsList, runsWatch } from '@notrecode/runs/contracts'
 import { type Migration, migrate } from '@notrecode/storage'
 import { type Message, MessagePart, messagesList, messagesSend } from '@notrecode/threads/contracts'
-import { Array as Arr, Cause, Clock, Effect, Option, Schema, Stream } from 'effect'
+import { Array, Cause, Clock, Effect, Option, Schema, Stream } from 'effect'
 import { SqlClient } from 'effect/sql'
 import { agentRun, agentSteer } from './contracts.ts'
 import {
@@ -174,7 +174,7 @@ export const queueContributions = Effect.gen(function* () {
         if (moving === undefined) return { moved: false, messages: rows.map(toMessage) }
         const order = rows.filter(row => row.id !== id)
         order.splice(Math.min(index, order.length), 0, moving)
-        yield* Effect.forEach(Arr.zip(order, rows), ([row, slot]) => sql`UPDATE message_queue SET seq = ${slot.seq} WHERE id = ${row.id}`, { discard: true })
+        yield* Effect.forEach(Array.zip(order, rows), ([row, slot]) => sql`UPDATE message_queue SET seq = ${slot.seq} WHERE id = ${row.id}`, { discard: true })
         return { moved: true, messages: order.map(toMessage) }
       }),
     )
@@ -194,7 +194,7 @@ export const queueContributions = Effect.gen(function* () {
     Effect.gen(function* () {
       const kernel = yield* Kernel
       const latest = yield* Effect.forEach(yield* turnKinds, kind => kernel.invoke(runsList, { kind, threadId, limit: 1 }), { concurrency: 'unbounded' })
-      return Arr.reduce(latest.flat(), Option.none<(typeof latest)[number][number]>(), (last, run) =>
+      return Array.reduce(latest.flat(), Option.none<(typeof latest)[number][number]>(), (last, run) =>
         Option.isSome(last) && last.value.updatedAt >= run.updatedAt ? last : Option.some(run),
       )
     })

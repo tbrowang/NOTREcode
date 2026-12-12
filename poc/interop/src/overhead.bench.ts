@@ -1,11 +1,11 @@
-import { Array as Arr, Effect } from 'effect'
+import { Array, Effect } from 'effect'
 import { type KernelShape, makeKernel } from '@notrecode/kernel'
 import { notesPlugin, textSlugify } from './contracts.ts'
 import { pyTextPlugin } from './python-plugins.ts'
 
 const perCallUs = (kernel: KernelShape, options: { readonly calls: number; readonly concurrency: number }) =>
   Effect.gen(function* () {
-    const inputs = Arr.makeBy(options.calls, index => ({ text: `Note number ${index}` }))
+    const inputs = Array.makeBy(options.calls, index => ({ text: `Note number ${index}` }))
     const started = performance.now()
     yield* Effect.forEach(inputs, input => kernel.invoke(textSlugify, input), { concurrency: options.concurrency, discard: true })
     return Math.round((((performance.now() - started) * 1000) / options.calls) * 10) / 10

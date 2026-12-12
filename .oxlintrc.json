@@ -91,6 +91,7 @@
     "notrecode/effect-span-name-format": "warn",
     "notrecode/no-direct-json-parse": "error",
     "notrecode/no-deeply-nested-ternary": "error",
+    "notrecode/keep-effect-import-names": "error",
     "no-unused-vars": [
       "error",
       {
