@@ -33,6 +33,10 @@ export const expandWake = (input: WakeInput, threadId: string): Expanded => {
       }
       case 'cron':
         return target === '' ? need('a cron expression') : source('cron', { expression: target })
+      case 'landing':
+        if (target === '') return need('a fleet bookmark')
+        if (input.agent !== undefined) return invalid('a queued verdict uses the thread’s agent', 'Omit agent to queue the verdict.')
+        return source('landing', { bookmark: target, every: input.every ?? '30s' }, true)
       case 'run':
         return target === ''
           ? need('a run id')
@@ -95,7 +99,8 @@ export const expandWake = (input: WakeInput, threadId: string): Expanded => {
   const picked = pick()
   if ('_tag' in picked) return picked
   const once = input.once ?? picked.once
-  const wake: Writable<Pick<Extract<TriggerAction, { _tag: 'Wake' }>, 'message' | 'agent'>> = {}
+  const wake: Writable<Pick<Extract<TriggerAction, { _tag: 'Wake' }>, 'message' | 'agent' | 'queue'>> = {}
+  if (input.on === 'landing') wake.queue = true
   if (input.message !== undefined) wake.message = input.message
   if (input.agent !== undefined) wake.agent = input.agent
   const optional: Writable<Pick<TriggerSpec, 'once'>> = {}
@@ -113,6 +118,7 @@ const examples = {
   timer: '30m',
   cron: '"0 9 * * 1-5"',
   run: 'a run id from runs.list',
+  landing: 'a bookmark from landing.queue',
   thread: 'a thread id',
   process: 'web (a processes.start name)',
   tests: '(no target)',

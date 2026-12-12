@@ -140,17 +140,18 @@ const queueEntries = (input: { readonly queue: string; readonly ledger: string }
 /**
  * `landing.history`: the settled events, newest first. A settled row inherits the lane and the lander of the batch that
  * ran it (its own detail carries neither), and a pushed row adds the gate time; `total` is every verdict the ledger
- * holds, not only the page asked for.
+ * holds for that bookmark (or for every bookmark), not only the page asked for.
  */
 interface HistoryPage {
   readonly rows: ReadonlyArray<LandingHistoryRow>
   readonly total: number
 }
 
-const historyRows = (input: { readonly ledger: string; readonly limit: number }): HistoryPage => {
+const historyRows = (input: { readonly ledger: string; readonly limit: number; readonly bookmark?: string | undefined }): HistoryPage => {
   const running = new Map<string, DefinedVerdict>()
   const settled: Array<LandingHistoryRow> = []
   for (const event of parseLedger(input.ledger)) {
+    if (input.bookmark !== undefined && event.bookmark !== input.bookmark) continue
     const defined = definedVerdict(event.detail)
     if (event.state === 'running') {
       running.set(event.bookmark, defined)

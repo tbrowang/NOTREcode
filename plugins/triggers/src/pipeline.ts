@@ -31,6 +31,9 @@ const TurnInput = Schema.Struct({ agent: Schema.optionalKey(Schema.String), mode
 const decodeTurnInput = Schema.decodeUnknownOption(TurnInput)
 const AgentRunOutput = Schema.Struct({ runId: Schema.String, started: Schema.Boolean, state: Schema.String, messageId: Schema.optionalKey(Schema.String) })
 const decodeAgentRun = Schema.decodeUnknownEffect(AgentRunOutput)
+const decodeQueue = Schema.decodeUnknownEffect(
+  Schema.Struct({ queued: Schema.NullOr(Schema.Struct({ id: Schema.String })), sent: Schema.NullOr(Schema.Struct({ runId: Schema.String })) }),
+)
 const toJson = Schema.decodeUnknownEffect(Schema.Json)
 const PublishedEvent = Schema.Struct({ seq: Schema.Number, at: Schema.Number, source: Schema.String })
 const decodePublished = Schema.decodeUnknownOption(PublishedEvent)
@@ -111,6 +114,12 @@ export const makePipeline = (options: {
       switch (action._tag) {
         case 'Wake': {
           const text = Template.renderText(action.message ?? 'Woken by trigger "{{trigger.name}}": {{event.summary}}', context)
+          if (action.queue) {
+            const clientId = Template.renderText('trigger:{{fire.id}}', context)
+            const delivery = yield* kernel.invokeEncoded('agent.queue.add', { threadId: action.threadId, text, clientId }).pipe(Effect.flatMap(decodeQueue))
+            if (delivery.sent !== null) yield* produced(`run:${delivery.sent.runId}`)
+            return { queued: delivery.queued?.id ?? null, runId: delivery.sent?.runId ?? null } satisfies Json
+          }
           const parts = [
             { _tag: 'Text', text },
             {

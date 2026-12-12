@@ -146,6 +146,9 @@ describe('landing.history', () => {
         Effect.gen(function* () {
           const history = yield* kernel.invoke(landingHistory, {}).pipe(withInvocation(alice))
           assert.strictEqual(history.total, 4)
+          const single = yield* kernel.invoke(landingHistory, { bookmark: 'l-r124-gamma', limit: 1 }).pipe(withInvocation(alice))
+          assert.strictEqual(single.total, 1)
+          assert.strictEqual(single.rows[0]?.bookmark, 'l-r124-gamma')
           assert.deepStrictEqual(
             history.rows.map(row => [row.bookmark, row.verdict]),
             [

@@ -50,6 +50,54 @@ const alice = human('alice', { correlationId: 'test' })
 const textOf = (message: Message) => message.parts.flatMap(part => (part._tag === 'Text' ? [part.text] : [])).join('\n')
 
 describe('wake', () => {
+  for (const verdict of ['pushed', 'refused'])
+    it.effect(
+      `a landing wake queues the next ${verdict} verdict once, even across a restart`,
+      () =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem
+          const home = yield* fs.makeTempDirectoryScoped({ prefix: 'notrecode-landing-wake-' })
+          const fleet = { ledger: `${home}/ledger.tsv`, queue: `${home}/queue` }
+          const config = { plugins: { builtin: { 'integration-queue': { enabled: true, config: { paused: true, fleet } } } } }
+          yield* fs.writeFileString(`${home}/config.json`, JSON.stringify(config))
+          yield* fs.writeFileString(fleet.queue, 'abcdef123456 l-test\n')
+          const old = '1\t2026-12-10 10:00:00\tl-test\trefused\told failure\n'
+          yield* fs.writeFileString(fleet.ledger, old)
+          const id = yield* session(
+            home,
+            Effect.gen(function* () {
+              const kernel = yield* Kernel
+              const thread = yield* kernel.invoke(threadsCreate, { title: 'waiting' })
+              const result = yield* kernel.invoke(wakeMe, { threadId: thread.id, on: 'landing', target: 'l-test' })
+              assert.isTrue(result.trigger.once)
+              return thread.id
+            }),
+          )
+          const other = '2\t2026-12-10 10:00:01\tl-other\tpushed\twrong bookmark\n'
+          const attempts = `3\t2026-12-10 10:00:02\tl-test\t${verdict}\tgate=tests\n4\t2026-12-10 10:00:03\tl-test\trefused\tsecond\n`
+          yield* fs.writeFileString(fleet.ledger, `${old}${other}${attempts}`)
+          yield* session(
+            home,
+            Effect.gen(function* () {
+              const kernel = yield* Kernel
+              const fires = yield* Queue.unbounded<Fire>()
+              yield* Effect.forkScoped(Stream.runForEach(kernel.stream(triggersRun, {}), fire => Queue.offer(fires, fire)))
+              yield* TestClock.adjust('1 second')
+              const fire = yield* Queue.take(fires)
+              assert.strictEqual(fire.outcome, 'fired', fire.reason)
+              assert.include(fire.reason, `l-test ${verdict}`)
+              const [trigger] = yield* kernel.invoke(triggersList, {})
+              assert.isFalse(trigger?.enabled)
+              const page = yield* kernel.invoke(messagesList, { thread: id })
+              assert.include(page.messages.map(textOf)[0] ?? '', `l-test ${verdict}`)
+              assert.isTrue(Option.isNone(yield* Queue.poll(fires)), 'the second attempt must not wake a one-shot trigger')
+            }),
+          )
+        }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+      // Boots the local runtime twice on one SQLite home and runs a scripted turn in between; 7.3 s measured on a loaded fleet host.
+      30_000,
+    )
+
   it.effect(
     'wake.me on a timer survives a restart: the next process wakes the agent when the deadline passes',
     () =>
@@ -120,6 +168,8 @@ describe('wake', () => {
       const expanded = expandWake(input, 't1')
       return expanded._tag === 'Spec' ? { source: expanded.spec.source, once: expanded.spec.once } : { invalid: expanded.message }
     }
+    assert.deepStrictEqual(spec({ on: 'landing', target: ' ' }), { invalid: 'wake on landing needs a target: a fleet bookmark' })
+    assert.deepStrictEqual(spec({ on: 'landing', target: 'l-test', agent: 'other' }), { invalid: 'a queued verdict uses the thread’s agent' })
     assert.deepStrictEqual(spec({ on: 'timer', target: '30m' }), { source: { type: 'timer', config: { after: '30m' } }, once: true })
     assert.deepStrictEqual(spec({ on: 'timer', every: '1h' }), { source: { type: 'timer', config: { every: '1h' } }, once: undefined })
     assert.deepStrictEqual(spec({ on: 'pr', target: 'astahmer/notrecode#12', event: 'merged' }), {

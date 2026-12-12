@@ -508,6 +508,7 @@ export const landingHistory = defineOperation({
     limit: Schema.optionalKey(
       Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 })).annotate({ description: `How many verdicts to answer. Default ${ReadDefaults.limit}.` }),
     ),
+    bookmark: Schema.optionalKey(Schema.NonEmptyString).annotate({ description: 'Count and return verdicts for only this fleet bookmark.' }),
   }),
   output: LandingHistory,
   error: LandingError,

@@ -18,8 +18,10 @@ A client attaches to a running turn from its own cursor (`DECIDED`, 2026-11-29, 
 
 ## Workflows and automations (`MUST`, first-class, T:2922)
 
+`DECIDED` (2026-12-12): a thread waiting for a fleet landing ends its turn, even when its warm CLI still has background work. `wake.me` on `landing` remembers the bookmark’s ledger position at registration and queues the next pushed or refused verdict through `agent.queue.add`. Reuse the trigger supervisor and the queue’s own history, not a held turn or a second ledger.
+
 1. Automation = `WHEN` (event, schedule, signal) + `IF` (composable conditions) + `THEN` (operation or workflow).
-2. Trigger sources (T:3663): time, Git/JJ, threads, agents, webhooks, MCP, external services (GitHub, Linear), workers, quotas, resource events.
+2. Trigger sources (T:3663): time, Git/JJ, threads, agents, webhooks, MCP, external services (GitHub, Linear), fleet landings, workers, quotas, resource events.
 3. Workflow steps: activities, waits, signals, human approvals, branches, parallel steps, retries, compensations (sagas, not distributed ACID).
 4. Human-in-the-loop waits last days without keeping a process or promise alive (T:3812).
 5. Trigger delivery is at-least-once with deduplication; loop protection for automations that trigger themselves.

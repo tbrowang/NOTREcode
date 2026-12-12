@@ -46,6 +46,8 @@ export type WhereClause = typeof WhereClause.Type
  */
 const WakeAction = Schema.TaggedStruct('Wake', {
   threadId: Schema.NonEmptyString,
+  /** Queue behind any live turn on this thread instead of joining it. Uses the thread’s current agent and model. */
+  queue: Schema.optionalKey(Schema.Boolean),
   /** The message posted before the agent runs. Default: `Woken by <trigger>: <event summary>`. */
   message: Schema.optionalKey(Schema.String),
   /** Default: the agent and model of the thread's last agent turn, else the default agent. */
@@ -370,7 +372,7 @@ export const triggersAdmit = defineOperation({
   output: Schema.Struct({}),
 })
 
-export const wakeSources = ['timer', 'cron', 'run', 'thread', 'process', 'tests', 'event', 'poll', 'script', 'pr', 'webhook'] as const
+export const wakeSources = ['timer', 'cron', 'run', 'thread', 'process', 'tests', 'event', 'poll', 'script', 'pr', 'webhook', 'landing'] as const
 export const WakeSource = Schema.Literals(wakeSources)
 export type WakeSource = typeof WakeSource.Type
 
@@ -379,7 +381,7 @@ export const WakeInput = Schema.Struct({
   on: WakeSource,
   target: Schema.optionalKey(Schema.String).annotate({
     description:
-      'What to watch: `30m` / an ISO time (timer), a cron expression, a run id, a thread id, a process name, an event source, a command (poll, script), `owner/repo#12` (pr), a preset (webhook: github, linear, generic).',
+      'What to watch: `30m` / an ISO time (timer), a cron expression, a run id, a thread id, a process name, an event source, a command (poll, script), `owner/repo#12` (pr), a preset (webhook: github, linear, generic), a fleet bookmark (landing).',
   }),
   event: Schema.optionalKey(Schema.String).annotate({
     description: 'Narrows the source: a run state, an event type, a PR event (merged, closed, review, checks, comment), a GitHub/Linear event name.',
@@ -397,7 +399,7 @@ export const wakeMe = defineOperation({
   id: 'wake.me',
   kind: 'mutation',
   description:
-    'Schedules a wake-up of a thread’s agent: `on` timer (`target: "30m"`), cron, run (finished), thread (message), process (exit/output), tests (finished), event, poll (output changed), script (stdout line), pr (`owner/repo#12`, `event: "merged"`), webhook. Creates a trigger whose action posts a message and runs the agent; end your turn after calling it. Runs only when the user or agent asked.',
+    'Schedules a wake-up of a thread’s agent: `on` timer (`target: "30m"`), cron, run (finished), thread (message), process (exit/output), tests (finished), event, poll (output changed), script (stdout line), pr (`owner/repo#12`, `event: "merged"`), webhook, landing (`target`: fleet bookmark, queues its next push or refusal). Creates a trigger whose action posts a message and runs the agent; end your turn after calling it. Runs only when the user or agent asked.',
   input: WakeInput,
   output: Schema.Struct({ trigger: Trigger, summary: Schema.String }),
   error: TriggerError,

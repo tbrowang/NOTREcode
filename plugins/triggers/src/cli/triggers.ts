@@ -1,7 +1,7 @@
 import { Caller, defineCliCommand, Output, render, renderElement } from '@notrecode/cli-plugin'
 import { presentation } from '@notrecode/cli-plugin/presentation'
 import { Effect, Schema, Stream } from 'effect'
-import { type Fire, triggersRun, type WakeInput, wakeMe, wakeThreadOf } from '../contracts.ts'
+import { type Fire, triggersRun, type WakeInput, wakeMe, WakeSource, wakeThreadOf } from '../contracts.ts'
 
 /** One fire as the supervisor prints it: the outcome word carries the meaning and the glyph only repeats it. */
 const fireLine = (fire: Fire) =>
@@ -53,13 +53,13 @@ export const wakeCommand = defineCliCommand({
   args: Schema.Struct({
     thread: Schema.String.annotate({ description: 'The thread whose agent wakes up.' }),
     on: Schema.Literal('on').annotate({ description: 'The word `on`.' }),
-    source: Schema.Literals(['timer', 'cron', 'run', 'thread', 'process', 'tests', 'event', 'poll', 'script', 'pr', 'webhook']).annotate({
+    source: WakeSource.annotate({
       description: 'What wakes it.',
     }),
     target: Schema.optionalKey(
       Schema.String.annotate({
         description:
-          '30m / an ISO time (timer), a cron expression, a run id, a thread id, a process name, an event source, a command (poll, script), owner/repo#12 (pr), github|linear|generic (webhook).',
+          '30m / an ISO time (timer), a cron expression, a run id, a thread id, a process name, an event source, a command (poll, script), owner/repo#12 (pr), github|linear|generic (webhook), fleet bookmark (landing).',
       }),
     ),
   }),
