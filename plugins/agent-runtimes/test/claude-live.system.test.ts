@@ -564,6 +564,55 @@ describe('a warm Claude Code turn across a server crash', () => {
     }),
   )
 
+  live('a steer during the turn survives a takeover: the next drive re-attaches and the turn settles, answering once', () =>
+    Effect.gen(function* () {
+      const dirs = yield* scratch
+      yield* reapedAtEnd(dirs.home)
+      const fs = yield* FileSystem.FileSystem
+      const files = yield* filesOf(dirs)
+      const claude = yield* shim(dirs, 'warm', { FAKE_CLI_SPAWNS: files.spawns, FAKE_WARM_GATE: files.gate, FAKE_WARM_INPUTS: files.inputs })
+      const options = { ...dirs, mode: 'claude' as const, keepers: true, claudeBinary: claude, runtimeOptions: { claudeSessions: true } }
+      const crashed = yield* session(
+        options,
+        Effect.gen(function* () {
+          const kernel = yield* Kernel
+          const thread = yield* kernel.invoke(threadsCreate, { title: 'steer across a takeover' })
+          yield* kernel.invoke(messagesSend, { thread: thread.id, parts: [{ _tag: 'Text', text: 'first' }] })
+          const runId = globalThis.crypto.randomUUID()
+          const drive = yield* Effect.forkChild(kernel.invoke(agentRun, { threadId: thread.id, agent: 'claude-code', runId, wait: true }))
+          yield* Effect.sync(() => ClaudeSessions.turnOf(runId)).pipe(
+            Effect.repeat({ schedule: Schedule.spaced('20 millis'), until: turn => turn !== undefined }),
+            Effect.timeout('15 seconds'),
+          )
+          yield* kernel.invoke(agentSteer, { runId, text: 'STEER also mention this', mode: 'next-step' })
+          // The CLI read the steer's line (it joined the running turn) before this server left.
+          yield* fs.readFileString(files.inputs).pipe(
+            Effect.map(text => text.split('\n').filter(Boolean)),
+            Effect.orElseSucceed((): ReadonlyArray<string> => []),
+            Effect.repeat({ schedule: Schedule.spaced('20 millis'), until: lines => lines.length === 2 }),
+            Effect.timeout('15 seconds'),
+          )
+          assert.include(KeeperTurns.handOver(), runId)
+          yield* Fiber.interrupt(drive)
+          return { threadId: thread.id, runId }
+        }),
+      )
+      // The CLI answers both lines while no server listens; the next server adopts the turn from its keeper.
+      yield* fs.writeFileString(files.gate, '')
+      const resumed = yield* session(
+        options,
+        Effect.gen(function* () {
+          const kernel = yield* Kernel
+          const run = yield* kernel.invoke(runsResume, { runId: crashed.runId }).pipe(Effect.timeout('30 seconds'))
+          return { run, text: textOf(yield* messagesOf(crashed.threadId)) }
+        }),
+      )
+      assert.strictEqual(resumed.run.state, 'completed', resumed.run.reason ?? '')
+      assert.strictEqual(resumed.text.split('echo: first').length - 1, 1, 'the answer was posted once')
+      assert.strictEqual(resumed.text.split('echo: STEER also mention this').length - 1, 1, "the steer's answer was posted once")
+    }),
+  )
+
   live('a wake pending when the server stopped is followed by the next server', () =>
     Effect.gen(function* () {
       const dirs = yield* scratch

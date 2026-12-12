@@ -12,7 +12,11 @@ const agentExternalHandover = defineOperation({
   kind: 'mutation',
   description:
     'Internal: hands every external CLI turn this server follows through a keeper over to the next server, which re-attaches to their keepers; the CLIs keep running. Answers the runs handed over. The draining `notre serve` calls it; never call it otherwise.',
-  input: Schema.Struct({}),
+  input: Schema.Struct({
+    warmOnly: Schema.optionalKey(Schema.Boolean).annotate({
+      description: 'Mark only warm session turns: a plain stop leaves them working under their keepers, while a turn’s own keeper still stops its CLI.',
+    }),
+  }),
   output: Schema.Struct({ runIds: Schema.Array(Schema.String) }),
 })
 
@@ -23,6 +27,9 @@ export const keeperPlugin = () =>
     version: '0.1.0',
     operations: [agentExternalHandover],
     setup: Effect.succeed([
-      contribute(agentExternalHandover).impl({ name: 'keeper', run: () => Effect.sync(() => ({ runIds: [...KeeperTurns.handOver()] })) }),
+      contribute(agentExternalHandover).impl({
+        name: 'keeper',
+        run: input => Effect.sync(() => ({ runIds: [...KeeperTurns.handOver({ warmOnly: input.warmOnly === true })] })),
+      }),
     ]),
   })

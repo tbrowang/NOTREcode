@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./notification": "./src/notification.ts",
     "./warm-unposted": "./src/warm-unposted.ts",
+    "./keeper/client": "./src/keeper/client.ts",
     "./keeper/keeper-main": "./src/keeper/keeper-main.ts"
   },
   "dependencies": {

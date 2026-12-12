@@ -481,6 +481,227 @@ const restartAcrossAnAskingCliTurn = (options: { readonly bundle: string }) =>
     )
   })
 
+/**
+ * The files a warm Claude session case drives: the scratch home and workspace, the fake warm CLI (`fake-claude-warm.mjs`)
+ * under a `claude` shim, its spawn/pid/input logs and the gate that holds its result. The CLI is held at `gate` until the
+ * test opens it, so the turn is in flight through a whole take-over; `inputs.log` names each message it read.
+ */
+const warmScratch = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const host = yield* Host
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: 'notrecode-warm-takeover-' })
+  const home = path.join(root, 'home')
+  const project = path.join(root, 'project')
+  const bin = path.join(root, 'bin')
+  const gate = path.join(root, 'gate')
+  const inputs = path.join(root, 'inputs.log')
+  const spawns = path.join(root, 'spawns.log')
+  const cliPid = path.join(root, 'cli.pid')
+  yield* Effect.forEach([home, project, bin], directory => fs.makeDirectory(directory, { recursive: true }), { discard: true })
+  const fake = yield* path.fromFileUrl(new URL('../../../plugins/agent-runtimes/test/fixtures/fake-claude-warm.mjs', import.meta.url))
+  const shim = path.join(bin, 'claude')
+  yield* fs.writeFileString(
+    shim,
+    `#!/bin/sh\necho $$ > '${cliPid}'\nFAKE_CLI_SPAWNS='${spawns}' FAKE_WARM_GATE='${gate}' FAKE_WARM_INPUTS='${inputs}' exec '${host.execPath}' '${fake}' "$@"\n`,
+  )
+  yield* fs.chmod(shim, 0o755)
+  yield* fs.writeFileString(
+    path.join(home, 'config.json'),
+    JSON.stringify({
+      approvals: { mode: 'full-access' },
+      plugins: { builtin: { 'agent-runtimes': { enabled: true, config: { claudeSessions: true, mcpGateway: false } } } },
+    }),
+  )
+  const env = {
+    NOTRECODE_SHARED_SERVER: 'off',
+    NOTRECODE_SERVE_DRAIN_MS: '120000',
+    NOTRECODE_SERVE_PROBATION_MS: '5000',
+    PATH: `${bin}:${globalThis.process?.env.PATH ?? ''}`,
+  }
+  return { root, home, project, env, gate, inputs, spawns, cliPid }
+})
+
+const RunState = Schema.Struct({ state: Schema.String })
+
+/** One run's lifecycle state, as `runs.get` answers it: a case polls it. */
+const stateOf = (answer: unknown): string => Option.match(Schema.decodeUnknownOption(RunState)(answer), { onNone: () => 'unknown', onSome: view => view.state })
+
+/** The lines of a log file that does not exist yet are none: a case polls it. */
+const linesOf = (file: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const text = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => ''))
+    return text.split('\n').filter(Boolean)
+  })
+
+/**
+ * A live steer into a warm turn, then a take-over that leaves the old server gone while the turn still runs (past the old
+ * 30 s recovery cap): the successor must adopt the turn from its keeper, and the steer's answer must be posted once too.
+ * Incident 2026-12-12-stuck-warm: the redriven drive was cut at the cap, its run stayed `running` forever, the keeper
+ * stopped the CLI and the steer's answer was posted by no run.
+ */
+const restartAcrossAWarmTurn = (options: { readonly bundle: string }) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const host = yield* Host
+    const dirs = yield* warmScratch
+    const served = yield* startOwnedServe({ bundle: options.bundle, home: dirs.home, cwd: dirs.project, env: dirs.env })
+    const oldPid = served.pid
+    const token = (yield* fs.readFileString(path.join(dirs.home, 'secrets', 'SERVER_OWNER'))).trim()
+    const call = (id: string, input: Schema.Json) => invoke({ url: served.url, token, id, input })
+    const runState = (runId: string) => Effect.map(call('runs.get', { runId }), stateOf)
+
+    const thread = yield* Effect.flatMap(call('threads.create', { title: 'a steered warm turn across the restart' }), Schema.decodeUnknownEffect(Created))
+    yield* call('messages.send', { thread: thread.id, parts: [{ _tag: 'Text', text: 'first' }] })
+    const run = yield* Effect.flatMap(call('agent.run', { threadId: thread.id, agent: 'claude-code' }), Schema.decodeUnknownEffect(Started))
+    yield* eventually(
+      Effect.map(linesOf(dirs.inputs), lines => lines.length >= 1),
+      '60 seconds',
+      'the warm CLI to read the turn',
+    )
+    const steered = yield* call('agent.steer', { runId: run.runId, text: 'STEER also mention this', mode: 'next-step' })
+    assert.include(JSON.stringify(steered), '"next-step"', 'the steer joined the running turn')
+    yield* eventually(
+      Effect.map(linesOf(dirs.inputs), lines => lines.length >= 2),
+      '30 seconds',
+      'the warm CLI to read the steer',
+    )
+    const cliPid = Number((yield* fs.readFileString(dirs.cliPid)).trim())
+    const keepers = path.join(dirs.home, 'agent-runtimes', 'keepers')
+    const keeperRecords = Effect.map(fs.readDirectory(keepers).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => [])), names =>
+      names.filter(name => name.startsWith('session-') && name.endsWith('.json')),
+    )
+
+    const restarted = yield* notre({ bundle: options.bundle, home: dirs.home, cwd: dirs.project, args: ['serve', '--restart', '--json'], env: dirs.env })
+    assert.strictEqual(restarted.code, 0, `notre serve --restart: ${restarted.stderr}${restarted.stdout}`)
+    const receipt = Schema.decodeUnknownSync(Restarted)(restarted.stdout.trim().split('\n').at(-1) ?? '')
+    // The old server lets go and exits while the turn still runs; the keeper and its CLI stay.
+    yield* eventually(
+      Effect.map(host.isAlive(oldPid), alive => !alive),
+      '60 seconds',
+      'the old server to leave during the turn',
+    )
+    assert.isTrue(yield* host.isAlive(cliPid), 'the warm CLI kept running under its keeper')
+    assert.lengthOf(yield* keeperRecords, 1, 'the session keeper survived the take-over')
+    // Past the old takeover's 30 s recovery cap: a drive that the recovery timer owned died here, leaving the run `running`.
+    yield* Effect.sleep('35 seconds')
+    assert.strictEqual(yield* runState(run.runId), 'running', 'the adopted turn waits for its CLI, it does not settle or fail')
+
+    yield* fs.writeFileString(dirs.gate, '')
+    yield* eventually(
+      Effect.map(runState(run.runId), state => state === 'completed' || state === 'failed'),
+      '60 seconds',
+      'the adopted turn to settle',
+    )
+    const settled = yield* call('runs.get', { runId: run.runId })
+    assert.include(JSON.stringify(settled), '"completed"', `the adopted turn completed: ${JSON.stringify(settled).slice(0, 2_000)}`)
+    // Both messages of the turn were answered once: the prompt's answer and the steer's own, which no run read before.
+    const page = JSON.stringify(yield* call('messages.list', { thread: thread.id, limit: 500 }))
+    assert.strictEqual(page.split('echo: first').length - 1, 1, "the turn's own answer is in the thread once")
+    assert.strictEqual(page.split('echo: STEER also mention this').length - 1, 1, "the steer's answer is in the thread once")
+
+    yield* served.closeOwnerPipe
+    // The successor a one-shot `notre serve --restart` started holds no owner pipe: it is this test's to stop.
+    yield* host.signal({ pid: receipt.nextPid, signal: 'SIGTERM' }).pipe(Effect.ignore)
+    yield* eventually(
+      Effect.map(host.isAlive(receipt.nextPid), alive => !alive),
+      '30 seconds',
+      'the new server to stop',
+    )
+    // The warm session this case started is nobody's when it ends (golden rule 13): remove it and let its CLI go.
+    const records = yield* fs.readDirectory(keepers).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))
+    for (const name of records.filter(name => name.startsWith('session-') && name.endsWith('.json'))) {
+      const record = Schema.decodeUnknownSync(KeeperSchema)(yield* fs.readFileString(path.join(keepers, name)).pipe(Effect.orElseSucceed(() => '{}')))
+      yield* host.signal({ pid: record.pid, signal: 'SIGKILL' }).pipe(Effect.ignore)
+      if (record.childPid !== null) yield* host.signalGroup({ pid: record.childPid, signal: 'SIGKILL' }).pipe(Effect.ignore)
+    }
+  })
+
+/** The keeper record fields this test reads back to clean up what it started. */
+const KeeperSchema = Schema.fromJsonString(Schema.Struct({ pid: Schema.Int, childPid: Schema.NullOr(Schema.Int) }))
+
+/**
+ * `notre serve stop` with a warm session running (owner, 2026-12-11): a plain stop leaves the keeper and its CLI working,
+ * and the next server adopts the run and posts the answer it produced meanwhile; `--keepers` is the explicit way to stop
+ * them, and it says how many it stopped.
+ */
+const stopAcrossAWarmTurn = (options: { readonly bundle: string }) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const host = yield* Host
+    const dirs = yield* warmScratch
+    const keepers = path.join(dirs.home, 'agent-runtimes', 'keepers')
+    const keeperRecords = Effect.map(fs.readDirectory(keepers).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => [])), names =>
+      names.filter(name => name.startsWith('session-') && name.endsWith('.json')),
+    )
+    const served = yield* startOwnedServe({ bundle: options.bundle, home: dirs.home, cwd: dirs.project, env: dirs.env })
+    const token = (yield* fs.readFileString(path.join(dirs.home, 'secrets', 'SERVER_OWNER'))).trim()
+    const thread = yield* Effect.flatMap(
+      invoke({ url: served.url, token, id: 'threads.create', input: { title: 'a warm turn across a stop' } }),
+      Schema.decodeUnknownEffect(Created),
+    )
+    yield* invoke({ url: served.url, token, id: 'messages.send', input: { thread: thread.id, parts: [{ _tag: 'Text', text: 'first' }] } })
+    const run = yield* Effect.flatMap(
+      invoke({ url: served.url, token, id: 'agent.run', input: { threadId: thread.id, agent: 'claude-code' } }),
+      Schema.decodeUnknownEffect(Started),
+    )
+    yield* eventually(
+      Effect.map(linesOf(dirs.inputs), lines => lines.length >= 1),
+      '60 seconds',
+      'the warm CLI to read the turn',
+    )
+    const cliPid = Number((yield* fs.readFileString(dirs.cliPid)).trim())
+    yield* eventually(
+      Effect.map(keeperRecords, names => names.length === 1),
+      '30 seconds',
+      'the session keeper to record itself',
+    )
+
+    const stopped = yield* notre({ bundle: options.bundle, home: dirs.home, cwd: dirs.project, args: ['serve', 'stop'], env: dirs.env })
+    assert.strictEqual(stopped.code, 0, `notre serve stop: ${stopped.stderr}${stopped.stdout}`)
+    assert.include(stopped.stdout, 'stopped', 'the command names what it stopped')
+    yield* eventually(
+      Effect.map(host.isAlive(served.pid), alive => !alive),
+      '30 seconds',
+      'the server to stop',
+    )
+    assert.isTrue(yield* host.isAlive(cliPid), 'the warm CLI kept working under its keeper')
+    assert.lengthOf(yield* keeperRecords, 1, 'the session keeper outlived the server')
+
+    // The next server adopts the run the stopped one left, and posts what the CLI produced meanwhile.
+    const next = yield* startOwnedServe({ bundle: options.bundle, home: dirs.home, cwd: dirs.project, env: dirs.env })
+    const nextToken = (yield* fs.readFileString(path.join(dirs.home, 'secrets', 'SERVER_OWNER'))).trim()
+    const state = Effect.map(invoke({ url: next.url, token: nextToken, id: 'runs.get', input: { runId: run.runId } }), stateOf)
+    yield* fs.writeFileString(dirs.gate, '')
+    yield* eventually(
+      Effect.map(state, each => each === 'completed' || each === 'failed'),
+      '90 seconds',
+      'the next server to adopt and finish the turn',
+    )
+    assert.strictEqual(yield* state, 'completed', 'the adopted warm turn completed')
+    const page = JSON.stringify(yield* invoke({ url: next.url, token: nextToken, id: 'messages.list', input: { thread: thread.id, limit: 500 } }))
+    assert.strictEqual(page.split('echo: first').length - 1, 1, 'the answer was posted once')
+
+    // The explicit flag stops the warm sessions the plain stop left working.
+    const reaped = yield* notre({ bundle: options.bundle, home: dirs.home, cwd: dirs.project, args: ['serve', 'stop', '--keepers'], env: dirs.env })
+    assert.strictEqual(reaped.code, 0, `notre serve stop --keepers: ${reaped.stderr}${reaped.stdout}`)
+    assert.include(reaped.stdout, '1 warm session stopped')
+    yield* eventually(
+      Effect.map(keeperRecords, names => names.length === 0),
+      '30 seconds',
+      'the warm session keeper to stop',
+    )
+    yield* eventually(
+      Effect.map(host.isAlive(cliPid), alive => !alive),
+      '30 seconds',
+      'the warm CLI to stop with it',
+    )
+    yield* next.closeOwnerPipe
+  })
+
 describe('notre serve --restart', () => {
   live(
     'a plain `notre serve` from a checkout at another commit takes over with the calling entry and reports the source versions',
@@ -563,6 +784,28 @@ describe('notre serve --restart', () => {
         yield* restartAcrossACliTurn({ bundle: path.join(yield* servedBundle, 'notre.mjs') })
       }),
     // A bundle build on a cold run, two server boots and a CLI turn: the served proofs' seven-minute budget.
+    420_000,
+  )
+
+  live(
+    'adopts a steered warm Claude turn after the old server left: the turn completes and both answers are posted once',
+    () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path
+        yield* restartAcrossAWarmTurn({ bundle: path.join(yield* servedBundle, 'notre.mjs') })
+      }),
+    // A bundle build on a cold run, two server boots, a 35 s wait past the old recovery cap and a warm turn.
+    420_000,
+  )
+
+  live(
+    'a plain `notre serve stop` leaves a warm session working, the next server adopts it, and --keepers stops it',
+    () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path
+        yield* stopAcrossAWarmTurn({ bundle: path.join(yield* servedBundle, 'notre.mjs') })
+      }),
+    // A bundle build on a cold run, two server boots and a warm turn.
     420_000,
   )
 

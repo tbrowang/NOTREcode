@@ -177,7 +177,7 @@ const makeTracker = Effect.fn('claude session tracker')(function* (uuids: Readon
 })
 
 /** The messages a warm-session line names: the one a `command_lifecycle` moves, or the ones a result answered. */
-const uuidsNamed = (text: string): ReadonlyArray<string> => {
+export const uuidsNamed = (text: string): ReadonlyArray<string> => {
   const line = decodeSessionLine(text)
   if (Option.isNone(line)) return []
   if (line.value.type === 'command_lifecycle') return [line.value.command_uuid]
@@ -648,7 +648,7 @@ export const runExternalProcess = <E>(
               cleanup: [...keeper.cleanup],
               account: keeper.account,
             }))
-          KeeperTurns.hold({ keeperId, runId: keeper.runId })
+          KeeperTurns.hold({ keeperId, runId: keeper.runId, session: session !== undefined })
           const kill = yield* Ref.make<Effect.Effect<void>>(Effect.void)
           yield* Effect.addFinalizer(() => Effect.sync(() => KeeperTurns.release(keeperId)))
           // Leaving before the CLI ended stops it unless this server handed the turn over. It runs inside the

@@ -25,13 +25,27 @@ const decodeSpent = Schema.decodeUnknownOption(SpentData)
 const StepRead = Schema.Struct({ promptThrough: Schema.Number })
 const decodeStepRead = Schema.decodeUnknownOption(StepRead)
 
-/**
- * The extension a steer written into a live warm session carries (`plugin.ts`): the running turn read that message on
- * its stdin, past the prompt it started with, so it is answered input and never sent again.
- */
+/** The extension a steer written into a live warm session carries (`plugin.ts`): the running turn read that message on
+ * its stdin, past the prompt it started with, so it is answered input and never sent again. */
 export const steeredPartKind = 'agent.steered'
 
+const SteeredData = Schema.Struct({ runId: Schema.String })
+const decodeSteered = Schema.decodeUnknownOption(SteeredData)
+
 const isSteered = (message: Message) => message.parts.some(part => part._tag === 'Extension' && part.kind === steeredPartKind)
+
+/**
+ * The steers one run read while it ran: messages posted into its warm session's stdin after it started. The run's journal
+ * records the messages it started with, not these, so a drive resumed after a restart derives them from the thread.
+ */
+const steeredFor = (messages: ReadonlyArray<Message>, runId: string): ReadonlyArray<string> =>
+  messages.flatMap(message =>
+    message.parts.some(
+      part => part._tag === 'Extension' && part.kind === steeredPartKind && Option.exists(decodeSteered(part.data), data => data.runId === runId),
+    )
+      ? [message.id]
+      : [],
+  )
 
 /**
  * How far a message of the agent answered the thread: the prompt its turn read (its step stamp), else its own seq. A
@@ -244,6 +258,9 @@ export class ExternalThreadHistory {
       const text = promptLine(message, true).join('\n\n')
       return text === '' ? [] : [{ uuid: message.id, text }]
     })
+
+  /** The steers one running turn read (`steeredFor`): the messages a drive resumed from its keeper also waits to answer. */
+  static readonly steeredFor = steeredFor
 
   /**
    * What a fresh CLI session is told about the thread it continues, or null when the agent never answered in it. A

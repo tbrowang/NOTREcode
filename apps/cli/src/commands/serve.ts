@@ -1,5 +1,6 @@
 import { contribute, definePlugin, type KernelShape, whenLoaded } from '@notrecode/kernel'
 import { captureProcess } from '@notrecode/kernel/bounded-output'
+import { KeeperClient } from '@notrecode/agent-runtimes/keeper/client'
 import { Host, testOwnerLoss, titleProcess } from '@notrecode/host'
 import {
   ConfigStores,
@@ -13,7 +14,7 @@ import {
   uiExposure,
 } from '@notrecode/runtime'
 import { webLogin, webRequestAccess } from '@notrecode/web-auth/contracts'
-import { Array as Arr, Config, Deferred, Effect, Exit, Option, Path, PubSub, Ref, Schedule, Schema, Stdio, Stream } from 'effect'
+import { Array as Arr, Config, Deferred, Effect, Exit, FileSystem, Option, Path, PubSub, Ref, Schedule, Schema, Stdio, Stream } from 'effect'
 import { browserOpen, type BrowserOpener } from '../browser-open.ts'
 import { cliErrors, type CliFailure } from '../errors.ts'
 import { exposedManifest } from '../exposed/manifest.ts'
@@ -432,6 +433,8 @@ export const runServe = (options: ServeOptions) =>
         servingAgain,
       })
       const handoff = Option.isSome(previous) ? serveHandoff.handoffTo(previous.value) : undefined
+      /** The scope this server's background fibers live in: a boot recovery pass rides an adopted run to its end. */
+      const servingScope = yield* Effect.scope
       return yield* withCliRuntime(
         ({ kernel }) =>
           Effect.gen(function* () {
@@ -477,9 +480,12 @@ export const runServe = (options: ServeOptions) =>
             )
             if (Option.isSome(previous)) {
               yield* out.status(`took ${running.url} over from pid ${String(previous.value)} (${why}), which finishes its runs and exits`)
-              yield* Effect.forkChild(serveHandoff.recoverWhenGone({ kernel, previous: previous.value }))
               yield* Effect.forkChild(serveHandoff.startBackgroundWhenTrusted({ runtime, previous: previous.value }))
             }
+            // Runs no project claims are adopted on every boot, take-over or plain stop: a run started over HTTP records no
+            // project, and a warm session's keeper outlives the server that drove it, so its run is `running` with nobody
+            // driving it until this pass. Past a take-over it waits for the replaced pid to leave first.
+            yield* Effect.forkChild(serveHandoff.recoverUnclaimed({ kernel, previous: Option.getOrUndefined(previous), scope: servingScope }))
             // Record the address before announcing: `notre web login` in another terminal, a launcher or a test that reacts to
             // the printed URL must find where the page answers.
             const servedVersion = Option.getOrUndefined(yield* served.versionOf(kernel.invokeEncoded('installation.version', {})))
@@ -494,8 +500,15 @@ export const runServe = (options: ServeOptions) =>
                 `a shared server (pid ${String(other.pid)}) also serves this home at ${other.url}: it keeps running after this pid stops, and \`notre server stop --yes\` stops it`,
               )
             yield* announce({ kernel, runtime, url: running.url, out, page: options.page ?? 'app', open: options.open === true, opener })
+            // A plain stop (Ctrl-C, SIGTERM) ends this server, not this home's warm sessions: owner 2026-12-11 — they keep
+            // working under their keepers, and the next server adopts them and posts what they produced meanwhile. Only an
+            // explicit `notre serve stop --keepers` stops them.
+            const stopWhenAsked = Effect.gen(function* () {
+              yield* whenStopped
+              yield* serveHandoff.handOver(kernel, { warmOnly: true }).pipe(Effect.ignore)
+            })
             return yield* Effect.raceFirst(
-              Effect.scoped(whenStopped),
+              Effect.scoped(stopWhenAsked),
               Effect.scoped(
                 serveHandoff.whenHandedOff({ kernel, runtime, url: running.url, out, draining, hot: options.hot === true, version: servedVersion }),
               ),
@@ -530,4 +543,50 @@ export const runServe = (options: ServeOptions) =>
     // The race covers the whole scope, readiness included: a launcher that dies while its server still boots leaves no
     // listener, no claim and no record behind, and the losing side is interrupted through those same finalizers.
     return yield* Option.match(ownerLoss, { onNone: () => serving, onSome: loss => Effect.raceFirst(serving, loss) })
+  })
+
+/**
+ * Stops every warm session keeper of this home (`<home>/agent-runtimes/keepers/session-*.json`): closes the CLI's stdin the
+ * way an idle one expects and waits for it, so the keeper removes its record and spool and exits. Answers how many it
+ * stopped; a record whose keeper no longer runs is not counted and leaves its spool for the next server.
+ */
+const stopWarmSessions = (home: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const directory = path.join(home, 'agent-runtimes', 'keepers')
+    const names = yield* fs.readDirectory(directory).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))
+    const ids = names.filter(name => name.startsWith('session-') && name.endsWith('.json')).map(name => name.slice(0, -'.json'.length))
+    const records = yield* Effect.forEach(ids, id => KeeperClient.find({ home, runId: id }), { concurrency: 'unbounded' })
+    const live = records.flatMap(record => (Option.isSome(record) ? [record.value] : []))
+    yield* Effect.forEach(live, record => KeeperClient.reap(record), { discard: true, concurrency: 'unbounded' })
+    return live.length
+  })
+
+/**
+ * `notre serve stop`: drains this home's `notre serve` and exits. Owner, 2026-12-11: a plain stop does not end warm
+ * sessions — they keep working under their keepers, the server leaves them alone, and the next server adopts them and posts
+ * what they produced meanwhile. `--keepers` is the explicit way to stop them; it prints how many it stopped.
+ */
+export const runServeStop = (options: { readonly keepers: boolean }) =>
+  Effect.gen(function* () {
+    const out = yield* Output
+    const host = yield* Host
+    const home = yield* served.home
+    const live = yield* served.liveServer(home)
+    if (Option.isSome(live)) {
+      if (live.value.unit !== undefined)
+        return yield* cliErrors.failure(
+          `this home's \`notre serve\` runs under ${live.value.unit}, which starts it again once its pid stops`,
+          `Stop the unit itself (\`systemctl --user stop ${live.value.unit}\`, or \`launchctl bootout gui/$(id -u)/${live.value.unit}\`), then run \`notre serve stop --keepers\` to stop the warm sessions.`,
+        )
+      yield* host.signal({ pid: live.value.pid, signal: 'SIGTERM' })
+      yield* host
+        .isAlive(live.value.pid)
+        .pipe(Effect.repeat({ schedule: Schedule.spaced('100 millis'), while: alive => alive }), Effect.timeoutOption('20 seconds'))
+      yield* out.line(`stopped ${live.value.url} (pid ${String(live.value.pid)})`)
+    } else yield* out.status('no `notre serve` runs this home')
+    if (!options.keepers) return
+    const stopped = yield* stopWarmSessions(home)
+    yield* out.line(`${String(stopped)} warm session${stopped === 1 ? '' : 's'} stopped`)
   })

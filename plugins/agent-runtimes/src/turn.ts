@@ -57,7 +57,7 @@ import { ExternalThreadHistory } from './history.ts'
 import { McpGatewayServers } from './mcp-gateway.ts'
 import { publishAgentOsc } from './notification.ts'
 import { KeeperClient, type Spooled } from './keeper/client.ts'
-import { type CliAnswer, type CliQuestion, type KeeperOptions, type PermissionRequest, runExternalProcess, type StartedCli } from './process.ts'
+import { type CliAnswer, type CliQuestion, type KeeperOptions, type PermissionRequest, runExternalProcess, type StartedCli, uuidsNamed } from './process.ts'
 import { cliModel } from './protocols.ts'
 import { runCodexAppServerTurn } from './protocol-codex-app-server.ts'
 import { vibeSubscriptionEnvironment } from './protocol-vibe.ts'
@@ -1107,6 +1107,14 @@ export const externalTurnBody = (deps: TurnDeps) => (input: ExternalTurnInput) =
         yield* Ref.set(currentAccount, account)
         yield* Ref.set(currentHost, 'local')
         const limits = deps.warmSessions ?? { idleMs: 600_000, backgroundPinMs: 14_400_000, maxWarmIdle: 1 }
+        // A steer written into the running turn after it started is in the thread, not in the run's recorded line: this
+        // drive waits for its answer too, or the steer's own answer is posted by no run (2026-12-12, a steer across a
+        // restart). Only a steer the session actually read counts: a crash between posting it and writing it to the CLI
+        // leaves one that will never be answered.
+        const spool = yield* KeeperClient.readSpool({ home, runId: start.keeperId }).pipe(withPlatform)
+        const read = new Set(Option.match(spool, { onNone: () => [], onSome: each => each.lines.flatMap(line => uuidsNamed(line.text)) }))
+        const steered = ExternalThreadHistory.steeredFor(history, runId).filter(uuid => read.has(uuid))
+        const resume = steered.length === 0 ? start : { ...start, uuids: [...start.uuids, ...steered] }
         const result = yield* runExternalProcess(deps.spawner, {
           binary: deps.binary,
           extraArgs: deps.args,
@@ -1134,7 +1142,7 @@ export const externalTurnBody = (deps: TurnDeps) => (input: ExternalTurnInput) =
               threadId: input.threadId,
               messages: ExternalThreadHistory.linesOf(history, range),
               ...limits,
-              resume: start,
+              resume,
               onBackground: (at: { readonly keeperId: string; readonly after: number; readonly taskIds: ReadonlyArray<string> }) =>
                 deps.onBackground({ turn: input, ...at }).pipe(Effect.provideService(Kernel, kernel)),
             },

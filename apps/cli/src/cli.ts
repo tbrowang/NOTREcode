@@ -252,6 +252,18 @@ const chat = Command.make(
   },
 ).pipe(described('chat'))
 
+const serveStopKeepersFlag = Flag.Boolean('keepers').pipe(
+  Flag.withDefault(false),
+  Flag.withDescription("Also stop this home's warm sessions: closes each CLI's stdin and waits for it, printing how many stopped."),
+)
+
+const serveStop = Command.make('stop', { keepers: serveStopKeepersFlag }, config =>
+  run(
+    () => import('./commands/serve.ts'),
+    module => module.runServeStop({ keepers: config.keepers }),
+  ),
+).pipe(described('serve stop'))
+
 const serveInstall = Command.make(
   'install',
   {
@@ -334,7 +346,7 @@ const serve = Command.make(
           hot: config.hot,
         }),
     ),
-).pipe(described('serve'), Command.withSubcommands([serveInstall]))
+).pipe(described('serve'), Command.withSubcommands([serveInstall, serveStop]))
 
 /**
  * The shared terminal server's hidden entry point: one daemon per home, build and secret set, spawned on demand by the

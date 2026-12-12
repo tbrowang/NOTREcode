@@ -377,6 +377,14 @@ const coreCommandTable: ReadonlyArray<CommandEntry> = [
     repl: false,
   },
   {
+    path: 'serve stop',
+    summary:
+      "Drain this home's `notre serve` and exit. A plain stop leaves its warm Claude sessions working under their keepers: the next server adopts them and posts what they produced meanwhile. --keepers also stops them, closing each CLI's stdin and printing how many stopped.",
+    target: local("drains the home's `notre serve` (SIGTERM, then up to 20 s) and, with --keepers, reaps every warm session keeper of the home"),
+    json: 'not applicable (prints the stopped server and, with --keepers, how many warm sessions stopped)',
+    repl: false,
+  },
+  {
     path: 'serve install',
     summary:
       'Install `notre serve` as a systemd user unit (a launchd agent on macOS) that runs this binary on the current host and port. --now enables and starts it, --remove disables and deletes it and stops the process supervisor, --dir writes the unit beside you instead of into the service directory. Prints whether linger is on and the one command to turn it on.',

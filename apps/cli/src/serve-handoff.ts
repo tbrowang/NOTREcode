@@ -3,7 +3,7 @@ import { contribute, CurrentInvocation, definePlugin, type KernelShape, Verdict,
 import { bootRecovery, type NotrecodeConfig, recoveryConcurrency, type RuntimeShape } from '@notrecode/runtime'
 import { RecoveryReport, runsStart } from '@notrecode/runs/contracts'
 import { ServeRestartFailed } from '@notrecode/runtime-contracts/serve-restart'
-import { Clock, Config, Deferred, Duration, Effect, FileSystem, Option, Path, PubSub, Queue, Ref, Schedule, Schema, Stream } from 'effect'
+import { Clock, Config, Deferred, Duration, Effect, FileSystem, Option, Path, PubSub, Queue, Ref, Schedule, Schema, Scope, Stream } from 'effect'
 import { ChildProcessSpawner } from 'effect/process'
 import type { OutputShape } from './output.ts'
 import { served } from './served.ts'
@@ -76,12 +76,6 @@ const drainPoll = Schedule.spaced('250 millis')
 
 const DrivingRuns = Schema.Struct({ runIds: Schema.Array(Schema.String) })
 
-/** The part of `runs.recover`'s report a successor reads: the runs a lease still holds. */
-const RecoverReport = Schema.Struct({ leased: Schema.Array(Schema.Struct({ runId: Schema.String })) })
-
-/** How long a successor keeps asking `runs.recover` for runs a gone server still leased: the default 15 s lease, and margin. */
-const recoverWithin = Duration.seconds(30)
-
 /** The runs this process holds a live lease on; none when the runs plugin is off, so nothing is waited for. */
 const driving = (kernel: KernelShape) =>
   kernel.invokeEncoded('runs.driving', {}).pipe(
@@ -93,10 +87,11 @@ const driving = (kernel: KernelShape) =>
 /**
  * Hands the external CLI turns this server follows through a keeper to the successor (`agent.external.handover`): their
  * CLIs keep running under their keepers and the successor re-attaches, so the drain does not wait for them. None when
- * the agent runtimes are off.
+ * the agent runtimes are off. With `warmOnly` (a plain stop, not a take-over), only a warm session's turn is marked: the
+ * keeper keeps that CLI, while a turn's own keeper still stops its CLI when the server leaves.
  */
-const handOver = (kernel: KernelShape) =>
-  kernel.invokeEncoded('agent.external.handover', {}).pipe(
+const handOver = (kernel: KernelShape, options: { readonly warmOnly?: boolean } = {}) =>
+  kernel.invokeEncoded('agent.external.handover', options.warmOnly === true ? { warmOnly: true } : {}).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(DrivingRuns)),
     Effect.map(answer => new Set(answer.runIds)),
     Effect.orElseSucceed(() => new Set<string>()),
@@ -274,29 +269,28 @@ const startBackgroundWhenTrusted = (options: { readonly runtime: RuntimeShape; r
   }).pipe(Effect.withSpan('serve takeover background'))
 
 /**
- * The successor's side once it serves: when the replaced pid is gone, recover the runs it interrupted at its cap. A run
- * it finished needs nothing, and one it still leased was skipped by this server's boot recovery.
+ * A serving server's catch-up pass for the runs no project claims: one started over HTTP records no project, so the
+ * project-scoped pass at boot never lists it, and a warm turn's keeper can outlive the server that drove it. After a
+ * take-over it also waits for the replaced pid to leave first: that server's drives still hold their leases until then.
  */
-const recoverWhenGone = (options: { readonly kernel: KernelShape; readonly previous: number }) =>
+const recoverUnclaimed = (options: { readonly kernel: KernelShape; readonly previous: number | undefined; readonly scope: Scope.Scope }) =>
   Effect.gen(function* () {
     const host = yield* Host
-    yield* host.isAlive(options.previous).pipe(Effect.repeat({ schedule: drainPoll, while: alive => alive }))
-    // A process that exited without releasing a lease (its last heartbeat still counts) leaves the run `leased` until the
-    // lease lapses: ask again until nothing is leased, for at most a lease and a half past its pid's exit.
+    if (options.previous !== undefined) yield* host.isAlive(options.previous).pipe(Effect.repeat({ schedule: drainPoll, while: alive => alive }))
     // Every run the previous server drove, whatever project it recorded: one started over HTTP records none, and a
     // project-scoped pass (the boot's) never lists it.
     const invocation = yield* CurrentInvocation
     const { project: _project, ...unscoped } = invocation.scope
-    const recover = options.kernel.invokeEncoded('runs.recover', {}).pipe(
-      withInvocation({ ...invocation, scope: unscoped }),
-      Effect.flatMap(Schema.decodeUnknownEffect(RecoverReport)),
-      Effect.map(report => report.leased.length),
-    )
-    yield* recover.pipe(
-      Effect.repeat({ schedule: Schedule.spaced('1 second'), until: leased => leased === 0 }),
-      Effect.timeoutOption(recoverWithin),
-      Effect.catchCause(cause => Effect.logWarning('serve takeover: runs.recover failed; run `notre runs recover`', cause)),
-    )
+    const recover = options.kernel
+      .invokeEncoded('runs.recover', {})
+      .pipe(withInvocation({ ...invocation, scope: unscoped }), Effect.flatMap(Schema.decodeUnknownEffect(RecoveryReport)))
+    // The pass adopts a run by driving it to its end, and an external turn is minutes or hours: it runs in this server's
+    // scope (bootRecovery forks it, and its lease watch re-passes a run the dead server still leased), never under a
+    // timeout. A pass cut at a fixed cap released the adopted run's lease and left it `running` with no driver, which is
+    // the 2026-12-12 stuck warm turn: the keeper kept the CLI and nothing ever read its answer.
+    // The watch has to outlive this fiber (a pass rides an adopted run to its end), so it is forked into the server's
+    // own scope rather than a scope of ours.
+    yield* bootRecovery({ recover }).pipe(Effect.provideService(Scope.Scope, options.scope))
   }).pipe(Effect.withSpan('serve takeover recover'))
 
 /**
@@ -338,4 +332,4 @@ const restartWith = Effect.fn('serve restart prepare')(function* (options: {
   }).pipe(Effect.provideContext(services), Effect.provideService(Host, host))
 })
 
-export const serveHandoff = { handoffTo, whenHandedOff, recoverWhenGone, startBackgroundWhenTrusted, restartWith, drainGate, restartedLine } as const
+export const serveHandoff = { handoffTo, handOver, whenHandedOff, recoverUnclaimed, startBackgroundWhenTrusted, restartWith, drainGate, restartedLine } as const
