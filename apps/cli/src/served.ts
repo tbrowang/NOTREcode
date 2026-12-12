@@ -1,6 +1,5 @@
 import { Host } from '@notrecode/host'
 import { installationHomeOf } from '@notrecode/runtime-contracts/cli-settings'
-import { renamedEnvironmentRefusal } from '@notrecode/runtime-contracts/home-environment'
 import { Clock, Config, Effect, FileSystem, Option, Path, type PlatformError, Schema } from 'effect'
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http'
 import { diskConfig } from './disk-config.ts'
@@ -55,23 +54,14 @@ const configOption = (name: string) => Config.option(Config.String(name)).pipe(E
 
 /**
  * The installation home every `notre` command resolves: `NOTRECODE_HOME`, else `$HOME/.notrecode`, through the one rule
- * the pre-boot readers share (`@notrecode/runtime-contracts/cli-settings`). A renamed variable that still picks a home
- * refuses here with the same sentence the entry prints, before the command creates anything.
+ * the pre-boot readers share (`@notrecode/runtime-contracts/cli-settings`).
  */
 export const installationHome: Effect.Effect<string, CliFailure, Path.Path> = Effect.gen(function* () {
   const path = yield* Path.Path
   const env = {
-    MAOCODE_HOME: Option.getOrUndefined(yield* configOption('MAOCODE_HOME')),
     NOTRECODE_HOME: Option.getOrUndefined(yield* configOption('NOTRECODE_HOME')),
     HOME: Option.getOrUndefined(yield* configOption('HOME')),
   }
-  const refusal = renamedEnvironmentRefusal({ env })
-  if (refusal !== undefined)
-    return yield* cliErrors.failure(
-      refusal,
-      'Set it in the same place the old name is set (a shell profile, a systemd unit or a CI job), then run the command again.',
-      'config_invalid',
-    )
   const home = installationHomeOf({ env, path })
   if (home !== undefined) return home
   return yield* cliErrors.failure('no installation home', 'Set NOTRECODE_HOME to the directory notrecode keeps its data in.', 'config_invalid')

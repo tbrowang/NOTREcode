@@ -16,7 +16,6 @@ import { processEditor } from './editor.ts'
 import { processInput } from './input/stdin.ts'
 import { lazyConnection, TuiConnectFailed } from './lazy-connection.ts'
 import { installationHomeOf, readFileSettings } from '@notrecode/runtime-contracts/cli-settings'
-import { renamedEnvironmentRefusal } from '@notrecode/runtime-contracts/home-environment'
 import { rememberFrames } from './remember-frames.ts'
 import { type HotCandidate } from './hot/swap.ts'
 import { hotSource } from './hot/vite-source.ts'
@@ -127,13 +126,6 @@ const run = (options: TuiArguments, env: Readonly<Record<string, string | undefi
 const program = Effect.gen(function* () {
   const host = yield* Host
   const env = yield* host.env
-  // Before the first frame reads a home or a remember-frames file: a renamed variable that still picks a home refuses
-  // here rather than drawing (and then writing) the default installation (2026-12-12, a fleet server on an empty home).
-  const refusal = renamedEnvironmentRefusal({ env })
-  if (refusal !== undefined) {
-    yield* Console.error(`error: ${refusal}`)
-    return yield* host.setExitCode(1)
-  }
   const parsed = parseArguments(yield* (yield* Stdio.Stdio).args, env)
   if (parsed._tag === 'Help') return yield* Console.log(usage)
   if (parsed._tag === 'Invalid') {

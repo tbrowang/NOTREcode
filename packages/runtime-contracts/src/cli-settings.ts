@@ -1,5 +1,4 @@
 import { Effect, FileSystem, Option, Path, type PlatformError, Schema } from 'effect'
-import { renamedEnvironmentRefusal } from './home-environment.ts'
 
 /**
  * `cli.aliases`: the letters a person may type instead of a command word (`{"s": "inbox"}` makes `notre s` spell
@@ -77,23 +76,12 @@ const decodeFileSettings = Schema.decodeUnknownOption(Schema.fromJsonString(File
 /**
  * The installation home every pre-boot reader resolves: the `--home` flag, else `NOTRECODE_HOME`, else `$HOME/.notrecode`,
  * always absolute. `undefined` only when none of the three is set.
- *
- * A renamed variable that still picks a home (`MAOCODE_HOME`) refuses here rather than resolving to the wrong one: every
- * pre-boot reader (the mouse setting, the first frame, the attach target, the LKG store) resolves through this function, so
- * the refusal lands in one place. It throws because the readers are synchronous: the entry points check first and print the
- * sentence on one line, and this is the guard behind them.
  */
-export class RenamedEnvironmentRefusal extends Error {
-  readonly _tag = 'RenamedEnvironmentRefusal'
-}
-
 export const installationHomeOf = (options: {
   readonly env: Readonly<Record<string, string | undefined>>
   readonly path: Path.Path
   readonly home?: string | undefined
 }): string | undefined => {
-  const refusal = renamedEnvironmentRefusal({ env: options.env })
-  if (refusal !== undefined) throw new RenamedEnvironmentRefusal(refusal)
   const explicit = [options.home, options.env['NOTRECODE_HOME']].find(value => value !== undefined && value !== '')
   if (explicit !== undefined) return options.path.resolve(explicit)
   const userHome = options.env['HOME']

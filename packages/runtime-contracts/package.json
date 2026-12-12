@@ -15,7 +15,6 @@
     "./config-resolve": "./src/config-resolve.ts",
     "./decision-advice": "./src/decision-advice.ts",
     "./error-hints": "./src/error-hints.ts",
-    "./home-environment": "./src/home-environment.ts",
     "./kebab": "./src/kebab.ts",
     "./markdown": "./src/markdown.ts",
     "./mention-tokens": "./src/mention-tokens.ts",
