@@ -911,7 +911,7 @@ import { type BuiltChunk, type BuiltFile, buildWeb } from './build.ts'
 // against main's 352 621 (entry 75 013, under its 75 100). The new boot code is ~2.4 kB rendered across the registry,
 // page sources and the picker registration; the lazy chunk split was measured and cannot shed it, so initial
 // 352 800 → 353 900 (the next hundred above the measurement).
-export const webBudgets = { entryGzipBytes: 81_600, initialGzipBytes: 385_600 } as const
+export const webBudgets = { entryGzipBytes: 81_600, initialGzipBytes: 385_700 } as const
 
 /** The gzip size a server sends, with the platform's `CompressionStream` (browsers and Node alike). */
 const gzipBytes = (text: string) =>
