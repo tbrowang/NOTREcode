@@ -316,6 +316,8 @@ const drawStatus = (screen: Screen, rect: Rect, model: Model, theme: Theme, hits
   const running = ModelChanges.currentOf(model.messages)
   const shownModel = model.choice.model ?? (running === null ? null : ModelChanges.label(running))
   const choice = `${model.choice.agent ?? 'default'}${shownModel === null ? '' : ` · ${shownModel}`}`
+  // Null when it has no share to report (`context-chip.ts`): a number that rounds to nothing does not draw a chip.
+  const contextChip = model.context === null ? null : contextChipText(model.context)
   // What the user can act on, and the mode they are in: drawn before any chip that only reports a number.
   const standing: ReadonlyArray<StatusChip> = [
     { text: ` ${model.place} `, style: clickable(theme.statusKey), action: 'connection' },
@@ -352,11 +354,11 @@ const drawStatus = (screen: Screen, rect: Rect, model: Model, theme: Theme, hits
     ...(model.budget === null
       ? []
       : [{ text: ` budget ${model.budget.percent}% `, style: bar(model.budget.state === 'ok' ? theme.muted : theme.warn), action: null }]),
-    ...(model.context === null
+    ...(contextChip === null
       ? []
       : [
           {
-            text: contextChipText(model.context),
+            text: contextChip,
             style: bar(theme.muted),
             action: null,
           },

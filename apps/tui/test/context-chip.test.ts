@@ -25,4 +25,13 @@ describe('contextChipText', () => {
   it('rounds the cache share too, when the provider reported one', () => {
     expect(contextChipText({ percent: 9.6, hitPercent: 42.4 })).toBe(' ctx 10% · cache 42% ')
   })
+
+  it('draws no chip when the window share rounds to nothing', () => {
+    expect(contextChipText({ percent: 0.1, hitPercent: null })).toBeNull()
+    expect(contextChipText({ percent: 0, hitPercent: null })).toBeNull()
+  })
+
+  it('keeps the chip when only the cache has a number worth showing', () => {
+    expect(contextChipText({ percent: 0.1, hitPercent: 42.4 })).toBe(' ctx 0% · cache 42% ')
+  })
 })

@@ -37,4 +37,4 @@
 │                              │┌─ steer · enter next step · meta+enter now ───────────────────────────────────────────┐
 │                              ││                                                                                      │
 └──────────────────────────────┘└──────────────────────────────────────────────────────────────────────────────────────┘
- local  ▶ step 1  default · scripted/default  pair <lease>  ctx 0%                                 esc close · ↑↓ move
+ local  ▶ step 1  default · scripted/default  pair <lease>                                         esc close · ↑↓ move
