@@ -8,6 +8,15 @@ every step did: its state, its thread and its answer.
 A failed step skips its dependents — they report `skipped` with the step that stopped them — and the steps that do not
 depend on it keep running. Nothing is retried, merged or landed: the result says where to look, and you decide.
 
+## In a thread
+
+The workflow tool row lists the members of that call. Open a member to read its thread. A skipped step has no thread.
+Until the result arrives, each row says “Awaiting result”: a dependency or concurrency limit may still be holding it back.
+For more than six members the list opens around the first failure. **Show all** reveals the rest in plan order.
+
+This adapts DSH’s workflow transcript card (December 2026) and dshfiles’ `plugin-ui` `WorkflowRun` status glyphs.
+The tool row replaces the nested run header. The plan and workflow cards share their flat trail in `@notrecode/web-plugin`.
+
 ## How a step runs
 
 Each step is one `agent.delegate` task: delegation creates the child thread, posts the prompt, starts the agent turn,

@@ -1,6 +1,7 @@
 import { agentChildren, agentDelegate, type ChildStatus, type DelegateTask } from '@notrecode/delegation/contracts'
 import { CurrentInvocation, contribute, definePlugin, Kernel, type KernelShape, whenLoaded } from '@notrecode/kernel'
 import { runsWatch } from '@notrecode/runs'
+import { contributeUi } from '@notrecode/runtime-contracts/ui'
 import { threadsCreate, threadsGet } from '@notrecode/threads/contracts'
 import { triggersDisable } from '@notrecode/triggers'
 import { Duration, Effect, Option, Schema, Stream } from 'effect'
@@ -179,6 +180,26 @@ export const workflowsPlugin = (options: WorkflowsOptions = {}) =>
               }),
             }
           }).pipe(Effect.withSpan('workflows run', { attributes: { steps: input.steps.length, concurrency: input.concurrency ?? options.concurrency ?? 4 } })),
+      }),
+      contributeUi({
+        plugin: 'workflows',
+        entries: [
+          {
+            _tag: 'ToolView',
+            plugin: 'workflows',
+            id: 'workflows.run-view',
+            tool: workflowsRun.id,
+            label: 'Run workflow',
+          },
+          {
+            _tag: 'SlotItem',
+            plugin: 'workflows',
+            id: 'workflows.run-card',
+            slot: `timeline.card:${workflowsRun.id}`,
+            title: 'Workflow',
+            source: { _tag: 'Island', module: '@notrecode/workflows/ui/workflow-card' },
+          },
+        ],
       }),
       whenLoaded(exposures),
     ]),

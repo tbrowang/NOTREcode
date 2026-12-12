@@ -1144,6 +1144,9 @@ importers:
       '@notrecode/whiteboard':
         specifier: workspace:*
         version: link:../../plugins/whiteboard
+      '@notrecode/workflows':
+        specifier: workspace:*
+        version: link:../../plugins/workflows
       '@notrecode/workspace-jj':
         specifier: workspace:*
         version: link:../../plugins/workspace-jj
@@ -9296,9 +9299,18 @@ importers:
 
   plugins/workflows:
     dependencies:
+      '@effect/ui':
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@4d6d7ec(effect@4.1.7)
+      '@effect/ui-kit':
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@4d6d7ec(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@4d6d7ec(effect@4.1.7))(effect@4.1.7)
       '@notrecode/delegation':
         specifier: workspace:*
         version: link:../delegation
+      '@notrecode/design':
+        specifier: workspace:*
+        version: link:../../packages/design
       '@notrecode/kernel':
         specifier: workspace:*
         version: link:../../packages/kernel
@@ -9308,6 +9320,9 @@ importers:
       '@notrecode/runs':
         specifier: workspace:*
         version: link:../runs
+      '@notrecode/runtime-contracts':
+        specifier: workspace:*
+        version: link:../../packages/runtime-contracts
       '@notrecode/task-graph':
         specifier: workspace:*
         version: link:../../packages/task-graph
@@ -9317,6 +9332,9 @@ importers:
       '@notrecode/triggers':
         specifier: workspace:*
         version: link:../triggers
+      '@notrecode/web-plugin':
+        specifier: workspace:*
+        version: link:../../packages/web-plugin
       effect:
         specifier: 'catalog:'
         version: 4.1.7

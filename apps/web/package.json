@@ -111,6 +111,7 @@
     "@notrecode/web-plugin": "workspace:*",
     "@notrecode/webmcp": "workspace:*",
     "@notrecode/whiteboard": "workspace:*",
+    "@notrecode/workflows": "workspace:*",
     "@notrecode/workspace-jj": "workspace:*",
     "effect": "catalog:",
     "yjs": "13.6.33",

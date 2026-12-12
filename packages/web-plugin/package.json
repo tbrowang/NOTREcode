@@ -19,6 +19,7 @@
     "./button-classes": "./src/button-classes.ts",
     "./header-chip": "./src/header-chip.ts",
     "./stack-card": "./src/stack-card.ts",
+    "./step-trail": "./src/step-trail.ts",
     "./provider-icon": "./src/provider-icon.ts",
     "./module": "./src/module.ts",
     "./errors": "./src/errors.ts",
