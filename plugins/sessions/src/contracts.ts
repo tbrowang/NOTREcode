@@ -42,7 +42,7 @@ export const SessionsSettings = Schema.Struct({
   }),
   indexMinutes: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 5, maximum: 1440 }))).annotate({
     description:
-      'Bring the archive up to date every N minutes (sessions.index over the enabled sources, only changed files are read). Off by default: it reads local session files on a timer.',
+      'Bring the archive up to date every N minutes (sessions.index over the enabled sources, only changed files are read). Off by default: it reads local session files on a timer, and reading a changed 32 MB file holds the server for about 53 ms.',
   }),
   dshLive: Schema.optionalKey(Schema.Boolean).annotate({
     description:

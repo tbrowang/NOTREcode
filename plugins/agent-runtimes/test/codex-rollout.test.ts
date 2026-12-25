@@ -18,7 +18,7 @@ const homeWith = (total: Record<string, number>) =>
     ]
     yield* fs.writeFileString(`${day}/rollout-2026-12-24T10-00-00-ses-1.jsonl`, lines.map(line => `${JSON.stringify(line)}\n`).join(''))
 
-    return { codexHome, sessionId: 'ses-1' }
+    return { codexHome, sessionId: 'ses-1', file: `${day}/rollout-2026-12-24T10-00-00-ses-1.jsonl` }
   })
 
 describe('codex rollout', () => {
@@ -41,6 +41,28 @@ describe('codex rollout', () => {
     Effect.gen(function* () {
       const session = yield* homeWith({ input_tokens: 100, cached_input_tokens: 40, output_tokens: 10 })
       assert.deepStrictEqual((yield* CodexRollout.lastTurn(session))?.spent, { inputTokens: 100, outputTokens: 10, cachedTokens: 40, costMicros: 0 })
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  )
+
+  it.effect('finds the running total before an answer longer than the end that is read first', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const session = yield* homeWith({ input_tokens: 100, cached_input_tokens: 40, output_tokens: 10 })
+      const answer = JSON.stringify({ type: 'response_item', payload: { type: 'message', text: 'x'.repeat(300 * 1024) } })
+      yield* fs.writeFileString(session.file, `${answer}\n`, { flag: 'a' })
+      assert.include(Option.getOrNull(yield* CodexRollout.sessionSpent(session)), { inputTokens: 100, outputTokens: 10 })
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  )
+
+  it.effect('reads the total of a session longer than one text can hold', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const session = yield* homeWith({ input_tokens: 100, cached_input_tokens: 40, output_tokens: 10 })
+      const last = yield* fs.readFileString(session.file)
+      // A hole, so the file takes no room on disk: Node refuses a text over 512 MiB, so reading it whole finds nothing.
+      yield* fs.truncate(session.file, 600 * 1024 * 1024)
+      yield* fs.writeFileString(session.file, `\n${last}`, { flag: 'a' })
+      assert.include(Option.getOrNull(yield* CodexRollout.sessionSpent(session)), { inputTokens: 100, outputTokens: 10 })
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   )
 })

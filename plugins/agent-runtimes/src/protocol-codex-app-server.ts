@@ -682,6 +682,7 @@ export const codexAppServerThread = (
       const opened = { cwd: options.cwd, approvalPolicy: threadPolicy, sandbox: threadSandbox, ...model }
       const forks = stored !== null && options.forkAt !== undefined
       const opens = stored === null ? 'thread/start' : forks ? 'thread/fork' : 'thread/resume'
+      // `excludeTurns`: Codex keeps the conversation; without it the answer carries every turn back, and nothing here reads them.
       const threadReply = yield* ask(
         2,
         opens,
@@ -689,7 +690,7 @@ export const codexAppServerThread = (
           ? opened
           : options.forkAt !== undefined
             ? { ...opened, threadId: stored, lastTurnId: options.forkAt, excludeTurns: true }
-            : { threadId: stored, approvalPolicy: threadPolicy, sandbox: threadSandbox, ...model },
+            : { threadId: stored, approvalPolicy: threadPolicy, sandbox: threadSandbox, ...model, excludeTurns: true },
       )
       const started = decodeThreadReply(threadReply)
       // The server's own id when it said one; the resumed id it was asked for otherwise. A copy has only its own: the

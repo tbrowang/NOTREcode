@@ -101,6 +101,9 @@ The FTS5 table `sessions_fts` is created at setup when the SQLite build has FTS5
 
 ## Scheduled index
 
+What it costs before you turn it on: reading a changed 32 MB session file holds the server for about 53 ms (3 ms for
+1 MB, 13 ms for 8 MB; measured 2026-12-25 on a Mac, Node 24.22.3, made-up Codex sessions).
+
 With `indexMinutes` set, the plugin forks one fiber at setup that invokes `sessions.index` through the kernel as the
 `automation:sessions-index` automation (`correlationId` `sessions-index`): the first run at boot, then every N minutes.
 Because it is an ordinary operation call, guards, budgets, observers and traces see it like a call you made yourself,

@@ -224,6 +224,8 @@ describe.concurrent('codex app-server: one process per thread', () => {
       assert.deepStrictEqual(events[0], { _tag: 'Session', sessionId: 'thr_stored' })
       assert.match(textsOf(events).join('\n'), /thread:thr_stored threads:0 resumes:1 turn:1/)
       assert.strictEqual(session.threadId, 'thr_stored')
+      // Codex keeps the conversation: the answer to a resume does not carry it back.
+      assert.match(textsOf(events).join('\n'), /conversation:kept/)
     }),
   )
 

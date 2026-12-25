@@ -161,7 +161,7 @@ const pictures = { sent: 0, present: 0 }
 const fs = process.getBuiltinModule('fs')
 
 const report = (threadId, prompt) =>
-  `images:${pictures.sent}/${pictures.present} prompt:${prompt} thread:${threadId} threads:${seen.threads} resumes:${seen.resumes} turn:${seen.turns} approval:${seen.approval} sandbox:${seen.sandbox}${seen.forkedAt === null ? '' : ` forked at:${seen.forkedAt}`} model:${seen.model} pid:${process.pid} config:${overrides.join(';')}`
+  `images:${pictures.sent}/${pictures.present} prompt:${prompt} thread:${threadId} threads:${seen.threads} resumes:${seen.resumes} turn:${seen.turns} approval:${seen.approval} sandbox:${seen.sandbox}${seen.forkedAt === null ? '' : ` forked at:${seen.forkedAt}`} conversation:${seen.turnsSent ? 'sent back' : 'kept'} model:${seen.model} pid:${process.pid} config:${overrides.join(';')}`
 
 const finishTurn = (threadId, turnId, prompt, decision) => {
   completedItem(threadId, turnId, { id: `item_${seen.turns}_1`, type: 'agentMessage', text: `${report(threadId, prompt)} decision:${decision}` })
@@ -351,7 +351,9 @@ const handle = line => {
   if (message.method === 'thread/resume') {
     seen.resumes += 1
     rememberOpened(message.params)
-    write({ id: message.id, result: { thread: { id: message.params.threadId } } })
+    // The real server sends the whole conversation back unless it is told not to.
+    seen.turnsSent = message.params.excludeTurns !== true
+    write({ id: message.id, result: { thread: { id: message.params.threadId, turns: seen.turnsSent ? [{ id: 'turn_stored', items: [] }] : [] } } })
     return
   }
   if (message.method === 'thread/fork') {
