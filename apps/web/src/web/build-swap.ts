@@ -1,6 +1,6 @@
 import { Schema } from 'effect'
 import { pageRegistry } from './shell/page-registry.ts'
-import { type PluginTable, type Tables, ViewTables } from './view-tables.ts'
+import { servedPlugins, type Tables, ViewTables } from './view-tables.ts'
 
 /**
  * The swap itself (`build-skew.ts`), a chunk of its own: the page loads it only when its connection came back or a
@@ -22,16 +22,6 @@ const decoded = (text: string | undefined): ViewManifest | undefined => {
   const manifest = text === undefined ? undefined : decodeManifest(text)
   return manifest?._tag === 'Some' ? manifest.value : undefined
 }
-
-/** A served build's table: the fixed name, with the build's id in the query so the browser fetches it anew. */
-const servedUrl = (options: { readonly file: string; readonly build: string }) => `/views/${options.file}?build=${encodeURIComponent(options.build)}`
-
-/** The same source built again, so the same shape; checked by the export the page calls, never assumed. */
-const servedPlugins = (build: string): Promise<PluginTable> =>
-  import(/* @vite-ignore */ servedUrl({ file: 'plugin-islands.js', build })).then((module: { readonly pluginIslands?: PluginTable }) => {
-    if (module.pluginIslands === undefined) throw new Error('the served plugin table has no pluginIslands')
-    return module.pluginIslands
-  })
 
 /** The tables of the build `build` serves, fetched once so a swap and the loads after it share them. */
 const servedTables = (build: string): Tables => {

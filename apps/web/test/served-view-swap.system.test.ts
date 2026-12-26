@@ -213,6 +213,18 @@ const openPage = (options: { readonly browser: Browser; readonly url: string }) 
     yield* Effect.promise(() => page.goto(options.url))
     yield* seen(composer(page), 'the composer')
     yield* seen(page.getByText('All threads').first(), 'the thread list')
+    // A fixed name alone may come from the browser's cache on a host that sends no `Cache-Control`: an older build's views.
+    const tables = yield* Effect.promise(() =>
+      page.evaluate(() => ({
+        build: document.querySelector('meta[name="notrecode-build"]')?.getAttribute('content') ?? '',
+        asked: performance
+          .getEntriesByType('resource')
+          .map(entry => new URL(entry.name))
+          .filter(url => url.pathname === '/views/plugin-islands.js')
+          .map(url => url.search),
+      })),
+    )
+    assert.deepStrictEqual(tables.asked, [`?build=${encodeURIComponent(tables.build)}`], 'the view table is asked for by the build of the page')
     yield* Effect.promise(() => composer(page).fill('a draft typed before the update'))
     yield* Effect.promise(() => page.evaluate(() => void (globalThis.window.__swapMarker = 1)))
     let loads = 0
