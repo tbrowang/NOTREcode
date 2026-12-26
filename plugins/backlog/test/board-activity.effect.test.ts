@@ -68,6 +68,7 @@ const sheet = Effect.gen(function* () {
 
   return scene
     .subscription('board:0', BacklogMessage.Loaded({ columns: [todo, done], items: [shown] }))
+        .expectMount(PluginComposer.Completion({ editor: 'backlog-dump' }))
     .click(Locator.attr('id', 'backlog-card-k3f9'))
     .resolve(LoadItem, BacklogMessage.LoadedDetail({ detail }))
     .expectMount(PluginComposer.Completion({}))

@@ -166,7 +166,7 @@ export const BacklogMessage = UiSchema.TaggedEnum({
   AcceptConfirmed: {},
   AcceptCancelled: {},
   Refresh: {},
-  /** `c`, New or a group's `+`: the composer opens over the board, its items landing in `status` ('' for the inbox). */
+  /** `c`, New or a group's `+`: focus the dock and optionally choose a column. */
   CaptureOpened: { status: Schema.String },
   CaptureClosed: {},
   /** A group's chevron: it folds to its header and count, or opens again (Linear's hidden columns). */
@@ -198,6 +198,8 @@ export const BacklogMessage = UiSchema.TaggedEnum({
   /** The feed's capture box: a brain dump drafted, then sent to `backlog.capture`. */
   DumpDrafted: { value: Schema.String },
   Dumped: {},
+  RestoreDraft: {},
+  CaptureRefused: { text: Schema.String, message: Schema.String },
 })
 export type BacklogMessage = typeof BacklogMessage.Type
 
@@ -491,7 +493,12 @@ export class CaptureItems extends Command.Service<CaptureItems>()('backlog-islan
       const client = yield* KernelClient
 
       return ({ text, status }: { readonly text: string; readonly status: string }) =>
-        writeThenLoad(client)(client.invoke(backlogCapture, status === '' ? { text } : { text, status }))
+        client.invoke(backlogCapture, status === '' ? { text } : { text, status }).pipe(
+          Effect.matchEffect({
+            onFailure: error => Effect.succeed(BacklogMessage.CaptureRefused({ text, message: describeError(error) })),
+            onSuccess: () => writeThenLoad(client)(Effect.void),
+          }),
+        )
     }),
   )
 }
@@ -845,7 +852,7 @@ const styles = {
     _hover: { color: 'fg-muted', borderColor: 'border-strong' },
     phone: { minHeight: '44px' },
   }),
-  cardSlot: css.class({ position: 'relative' }),
+  relativeSlot: css.class({ position: 'relative' }),
   card: css.class({
     display: 'flex',
     flexDirection: 'column',
@@ -1117,7 +1124,7 @@ const styles = {
     paddingBottom: 1,
     paddingInline: 1.5,
   }),
-  /** The card around it, where the composer stands alone (the feed, a comment); the create dialog is its own card. */
+  /** The common card around a capture or comment. */
   composerCard: css.class({
     borderWidth: '1px',
     borderStyle: 'solid',
@@ -1140,10 +1147,6 @@ const styles = {
     lineHeight: 'base',
     '&::selection, & *::selection': { backgroundColor: 'selection', color: 'selection-fg' },
   }),
-  /** Over the board, the composer is a create dialog: three lines before it grows. */
-  composerFieldTall: css.class({ minHeight: '72px' }),
-  captureHead: css.class({ display: 'flex', alignItems: 'center', gap: 1, paddingInline: 0.5, fontSize: 'xs' }),
-  captureName: css.class({ color: 'fg' }),
   menuForm: css.class({ display: 'flex', alignItems: 'flex-end', gap: 1 }),
   composerDock: css.class({
     width: '100%',
@@ -1152,7 +1155,15 @@ const styles = {
     boxSizing: 'border-box',
     paddingInline: 2,
     paddingBottom: 2,
-    phone: { paddingInline: 1, paddingBottom: 1 },
+    flexShrink: 0,
+    phone: {
+      paddingInline: 1,
+      paddingBottom: 1,
+      // Leave the floating phone action its corner while the bottom bar is visible.
+      '&:not(:focus-within)': { width: 'calc(100% - 72px)', marginLeft: 0 },
+      '&:not(:focus-within) [data-part="composer-editor"]': { maxHeight: '24px' },
+      '&:not(:focus-within) [data-part="composer-card"] > div': { display: 'none' },
+    },
   }),
   tokenKind: css.class({ borderRadius: 'xs', backgroundColor: 'bg-muted', color: 'fg', fontWeight: 'medium' }),
   tokenTag: css.class({ color: 'accent-ink' }),
@@ -1186,37 +1197,6 @@ const styles = {
     cursor: 'pointer',
     _disabled: { backgroundColor: 'bg-muted', color: 'fg-subtle', cursor: 'default' },
     phone: { width: '44px', height: '44px' },
-  }),
-  /** `c` or `+`: the composer over the board, under the header, as Linear's create modal sits over the view. */
-  captureLayer: css.class({
-    position: 'absolute',
-    inset: 0,
-    zIndex: 5,
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-    paddingTop: 6,
-    paddingInline: 2,
-    phone: { paddingTop: 4, paddingInline: 1 },
-  }),
-  scrim: css.class({ position: 'absolute', inset: 0, borderWidth: 0, padding: 0, backgroundColor: 'backdrop', cursor: 'default' }),
-  captureCard: css.class({
-    position: 'relative',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 0.5,
-    padding: 1,
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: 'border',
-    borderRadius: 'lg',
-    backgroundColor: 'bg-raised',
-    boxShadow: 'popover',
-    width: '640px',
-    maxWidth: '100%',
-    animationName: 'enter',
-    animationDuration: 'base',
-    animationTimingFunction: 'out',
   }),
   /** The picked items' bar, floating at the bottom centre like Linear's: what a property key would change. */
   bulk: css.class({
@@ -1539,9 +1519,10 @@ const BacklogModel = Schema.Struct({
   itemMenu: Schema.Boolean,
   /** `titleRoutes` names a model: Generate title can answer, else it says which setting to fill. */
   titling: Schema.Boolean,
-  /** The composer's draft, in the feed or over the board. */
+  /** The draft shared across layouts. */
   dump: Schema.String,
-  /** The composer over the board is open, its items landing in this column ('' for the inbox); null when closed. */
+  refused: Schema.Array(Schema.String),
+  /** Destination chosen by a column action, or null for the layout default. */
   capture: Schema.NullOr(Schema.String),
   /**
    * The panel's `capture` param (the palette's Add to backlog): `open` while its composer is up, `release` once its items
@@ -1620,7 +1601,7 @@ const cardRef = (id: string) => Html.ref(`BacklogCard-${id}`, 'button')
 /** The composer's draft: `c`, New and a group's `+` put the caret there. */
 // The lent field is a custom element, a plain HTMLElement: `section` is a tag name whose element type is exactly that.
 const ComposerField = Html.ref('BacklogComposerField', 'section')
-/** New: the composer over the board gives the focus back to it when it closes, so a keyboard walk goes on from there. */
+/** Escape returns focus to New without clearing the draft. */
 const NewButton = Html.ref('BacklogNewButton', 'button')
 const focusNew = HtmlCommand.focus(NewButton, () => BacklogMessage.Focused())
 const MenuField = Html.ref('BacklogMenuField', 'input')
@@ -1738,7 +1719,6 @@ const horizontal = new Map<string, 'left' | 'right'>([
 const onKey = (current: BacklogModel, key: { key: string; shift: boolean; mod: boolean; alt: boolean; editable: boolean; at: string }): BoardStep => {
   const board = key.at === '' || key.at === current.caret ? current : { ...current, caret: key.at }
   if (key.key === 'Escape') {
-    if (board.capture !== null) return stay({ ...board, capture: null })
     if (board.display || board.overflow || board.itemMenu) return stay({ ...board, display: false, overflow: false, itemMenu: false })
     if (board.menu !== null) return stay({ ...board, menu: null, menuText: '' })
     if (board.confirming !== null) return stay({ ...board, confirming: null })
@@ -1792,21 +1772,9 @@ const menuKeys = new Map<string, MenuKind>([
   ['D', 'due'],
 ])
 
-/**
- * The composer opens over the board on `status`, or on the first todo column when none is named (New and `c` add work
- * to do, as the board's add always did; the feed's composer is the inbox's). In the feed it is already there, so the
- * caret just goes to it.
- */
+/** New and c focus the dock without changing a previous column choice. */
 const openCapture = (board: BacklogModel, status: string): BoardStep => ({
-  model:
-    board.view.layout === 'feed'
-      ? board
-      : {
-          ...board,
-          capture: status === '' ? (board.columns.find(column => column.category === 'todo')?.id ?? '') : status,
-          display: false,
-          overflow: false,
-        },
+  model: { ...board, capture: status === '' ? board.capture : status, display: false, overflow: false },
   commands: [HtmlCommand.focus(ComposerField, () => BacklogMessage.Focused())],
 })
 
@@ -2011,7 +1979,6 @@ const escapable = (model: BacklogModel) =>
   model.confirming !== null ||
   model.selected !== '' ||
   model.picked.length > 0 ||
-  model.capture !== null ||
   model.display ||
   model.overflow
 
@@ -2042,7 +2009,7 @@ const itemControl = ({ h, model }: Board, item: Item, group: Group, className: s
 const dropSlot = (h: Html.H<BacklogMessage>, item: Item, group: Group, after: string) =>
   h.li
     .key(`${group.key}-${item.id}`)
-    .class(classes(styles.cardSlot, 'group'))
+    .class(classes(styles.relativeSlot, 'group'))
     .dropTarget({ accepts: [dragType], dropEffect: 'move' })
     .on('drop', ({ y, height }) => BacklogMessage.DroppedOn({ group: group.key, before: y < height / 2 ? item.id : after }))
 
@@ -2343,9 +2310,6 @@ const lentComposer = (
     readonly id: string
     readonly placeholder: string
     readonly value: string
-    readonly tall: boolean
-    /** Inside a card of its own (the create dialog): no second edge. */
-    readonly bare: boolean
     readonly drafted: (value: string) => BacklogMessage
     readonly attached?: boolean
     readonly send: BacklogMessage
@@ -2360,18 +2324,18 @@ const lentComposer = (
       .attr('data-part', 'mentions')
       .attr('data-thread', '')
       .attr('data-menu-id', menuId)
-      .onMount(PluginComposer.Completion({}).pipe(Mount.map(() => Component.noop))),
+      .onMount(PluginComposer.Completion(options.id === 'backlog-dump' ? { editor: options.id } : {}).pipe(Mount.map(() => Component.noop))),
     h.form
       .attr('id', `${options.id}-form`)
       .attr('data-part', 'composer-card')
-      .class(options.bare ? styles.composer : classes(styles.composer, styles.composerCard))
+      .class(classes(styles.composer, styles.composerCard))
       .on('submit', () => options.send)
       .children(
         PluginComposer.Editor(h)
           .attr('id', options.id)
           .attr('data-part', 'composer-editor')
           .ref(ComposerField)
-          .class(classes(styles.composerField, options.tall ? styles.composerFieldTall : '', PluginComposer.field))
+          .class(classes(styles.composerField, PluginComposer.field))
           .attr('placeholder', options.placeholder)
           .attr('aria-label', options.placeholder)
           .value(options.value)
@@ -2412,23 +2376,23 @@ const lentComposer = (
  * dshfiles' capture box on the lent composer: what the draft makes (kind, priority, tags, refs) as chips under the field,
  * the column its items land in, and the grammar's hints.
  */
-const composer = ({ h, model }: Board, place: 'feed' | 'popover') => {
+const destination = (model: BacklogModel) =>
+  model.view.layout === 'feed' ? '' : (model.capture ?? model.columns.find(column => column.category === 'todo')?.id ?? '')
+
+const composer = ({ h, model }: Board) => {
   const text = model.dump
-  const target = model.capture ?? ''
+  const target = destination(model)
   const landing = target === '' ? (model.columns[0]?.id ?? '') : target
   return h.div
-    .key(`composer-${place}`)
-    .attr('id', place === 'feed' ? 'backlog-capture' : 'backlog-capture-popover')
+    .attr('id', 'backlog-capture')
     .children(
       lentComposer(h, {
         id: 'backlog-dump',
-        placeholder: place === 'feed' ? 'Capture an item, or paste a list' : 'Title, then a description',
+        placeholder: model.view.layout === 'feed' ? 'Capture an item, or paste a list' : 'Title, then a description',
         value: text,
-        tall: place === 'popover',
-        bare: place === 'popover',
         drafted: value => BacklogMessage.DumpDrafted({ value }),
         send: BacklogMessage.Dumped(),
-        escape: place === 'popover' ? BacklogMessage.CaptureClosed() : undefined,
+        escape: BacklogMessage.CaptureClosed(),
         above:
           text.trim() === ''
             ? []
@@ -2439,6 +2403,14 @@ const composer = ({ h, model }: Board, place: 'feed' | 'popover') => {
                   .children(...parsedChips(h, text)),
               ],
         bar: [
+          ...(model.refused.length === 0
+            ? []
+            : [
+                Button(h, { props: { type: 'button' }, onPress: BacklogMessage.RestoreDraft() })
+                  .attr('id', 'backlog-restore')
+                  .class(buttonClasses.secondarySm)
+                  .children('Switch draft'),
+              ]),
           h.span.class(styles.chip).children(statusGlyph(h, model, landing), columnName(model, landing)),
           h.span
             .class(styles.hints)
@@ -2481,7 +2453,6 @@ const feed = (board: Board) => {
             ]),
           ),
       ),
-    h.div.key('feed-composer').class(styles.composerDock).children(composer(board, 'feed')),
   )
 }
 
@@ -3098,8 +3069,6 @@ const sheet = ({ h, model }: Board) => {
               id: 'backlog-comment',
               placeholder: 'Leave a comment…',
               value: model.comment,
-              tall: false,
-              bare: false,
               drafted: value => BacklogMessage.CommentDrafted({ value }),
               send: BacklogMessage.Commented(),
               // The open `@` list takes Escape first; with none open, Escape gives the board back, from the field as anywhere.
@@ -3234,45 +3203,6 @@ const emptyView = ({ h, model }: Board) =>
           ),
       ]
 
-const captureLayer = (context: Board) => {
-  const { h } = context
-  return h.div
-    .key('capture')
-    .attr('id', 'backlog-capture-layer')
-    .class(styles.captureLayer)
-    .children(
-      h.button
-        .attr('type', 'button')
-        .attr('id', 'backlog-capture-scrim')
-        .class(styles.scrim)
-        .attr('aria-label', 'Close')
-        .attr('tabindex', '-1')
-        .on('click', () => BacklogMessage.CaptureClosed()),
-      h.div
-        .class(styles.captureCard)
-        .attr('role', 'dialog')
-        .attr('aria-label', 'New item')
-        .children(
-          // Linear's create dialog: where the issue goes, and its own ×.
-          h.div.class(styles.captureHead).children(
-            h.span
-              .attr('id', 'backlog-capture-title')
-              .class(styles.crumb)
-              .children('Backlog', h.span.attr('aria-hidden', 'true').children('›'), h.span.class(styles.captureName).children('New item')),
-            h.span.class(styles.spacer).children(),
-            h.button
-              .attr('type', 'button')
-              .attr('id', 'backlog-capture-close')
-              .class(styles.iconButton)
-              .attr('aria-label', 'Close')
-              .on('click', () => BacklogMessage.CaptureClosed())
-              .children(h.span.class(iconMasks.close).children()),
-          ),
-          composer(context, 'popover'),
-        ),
-    )
-}
-
 const board = (context: Board) => {
   const model = context.model
   const h = context.h
@@ -3324,8 +3254,9 @@ const board = (context: Board) => {
               h.div.key('peek-slot').children(...(model.open === 'peek' ? [sheet(context)] : [])),
             ),
       h.div.key('page-slot').children(...(model.open === 'page' ? [sheet(context)] : [])),
-      h.div.key('picks-slot').children(...(model.picked.length > 0 || model.menu !== null ? [pickBar(context)] : [])),
-      h.div.key('capture-slot').children(...(model.capture !== null && layout !== 'feed' ? [captureLayer(context)] : [])),
+      // Anchor the floating bar to the dock's top edge as the draft grows.
+      h.div.key('picks-slot').class(styles.relativeSlot).children(...(model.picked.length > 0 || model.menu !== null ? [pickBar(context)] : [])),
+      ...(model.available === 'on' ? [h.div.key('capture-slot').class(styles.composerDock).children(composer(context))] : []),
     )
 }
 
@@ -3372,6 +3303,7 @@ export const BacklogNoDeps = BacklogDef.make({
       itemMenu: false,
       titling: false,
       dump: '',
+      refused: [],
       capture: null,
       captureAsk: 'none',
       suggestions: [],
@@ -3426,7 +3358,7 @@ export const BacklogNoDeps = BacklogDef.make({
       step($, writeView($.model, { ...$.model.view, attention: false, priorities: [], assignees: [], labels: [], statuses: [], search: '' })),
     GroupToggled: ($, { key }) => $.evolve({ folded: toggled($.model.folded, key) }),
     CaptureOpened: ($, { status }) => step($, openCapture($.model, status)),
-    CaptureClosed: $ => ($.model.captureAsk === 'open' ? releaseCapture($.evolve({ capture: null })) : $.evolve({ capture: null }).run(focusNew)),
+    CaptureClosed: $ => ($.model.captureAsk === 'open' ? releaseCapture($) : $).run(focusNew),
     CardMenu: ($, { id }) => $.evolve({ caret: id, picked: $.model.picked.includes(id) ? $.model.picked : [id], menu: null, menuText: '' }),
     OverflowToggled: ($, { open }) => $.evolve({ overflow: open, display: false }),
     UrlViewOpened: ($, { view }) => ($.model.viewPicked ? $ : step($, showUrlView($.model, view))),
@@ -3474,11 +3406,7 @@ export const BacklogNoDeps = BacklogDef.make({
         : $.evolve({ busy: true, confirming: null }).run(MoveItem.make({ id: $.model.confirming.id, status: $.model.confirming.status, acceptReview: true })),
     AcceptCancelled: $ => $.evolve({ confirming: null }),
     Focused: $ => $,
-    Keyed: ($, key) => {
-      const next = onKey($.model, key)
-      // Escape closed the composer the palette opened: the panel lets go of its param.
-      return $.model.captureAsk === 'open' && $.model.capture !== null && next.model.capture === null ? releaseCapture(step($, next)) : step($, next)
-    },
+    Keyed: ($, key) => step($, onKey($.model, key)),
     Clicked: ($, click) => step($, onClick($.model, click)),
     Picked: ($, { id }) => $.evolve({ picked: toggled($.model.picked, id) }),
     DeletePicked: $ => {
@@ -3505,14 +3433,25 @@ export const BacklogNoDeps = BacklogDef.make({
     MenuChose: ($, { value }) => step($, chooseFromMenu($.model, value)),
     DisplayToggled: $ => $.evolve({ display: !$.model.display, overflow: false }),
     DumpDrafted: ($, { value }) => $.evolve({ dump: value }),
-    // The draft clears at once and the composer closes; a refused capture names its reason in the board's error line.
-    Dumped: $ =>
-      $.model.dump.trim() === ''
+    // Keep the destination for the next draft; a refused capture names its reason in the board's error line.
+    CaptureRefused: ($, { text, message }) =>
+      $.evolve({
+        busy: false,
+        error: message,
+        ...($.model.dump === '' ? { dump: text } : { refused: [...$.model.refused, text] }),
+      }),
+    RestoreDraft: $ => {
+      const [first, ...rest] = $.model.refused
+      return first === undefined
         ? $
-        : $.evolve({ dump: '', busy: true, capture: null, captureAsk: $.model.captureAsk === 'open' ? 'release' : $.model.captureAsk }).run(
-            CaptureItems.make({ text: $.model.dump.trim(), status: $.model.capture ?? '' }),
-            // Over the board the composer closes as it sends: the focus goes back to New, not to the page.
-            ...($.model.capture === null ? [] : [focusNew]),
+        : $.evolve({ dump: first, refused: $.model.dump === '' ? rest : [...rest, $.model.dump] }).run(HtmlCommand.focus(ComposerField, () => BacklogMessage.Focused()))
+    },
+    Dumped: $ =>
+      $.model.busy || $.model.dump.trim() === ''
+        ? $
+        : $.evolve({ dump: '', busy: true, captureAsk: $.model.captureAsk === 'open' ? 'release' : $.model.captureAsk }).run(
+            CaptureItems.make({ text: $.model.dump.trim(), status: destination($.model) }),
+            HtmlCommand.focus(ComposerField, () => BacklogMessage.Focused()),
           ),
   },
   subscriptions: ({ model }) => [

@@ -201,6 +201,15 @@ describe('web: backlog board', () => {
             }
             yield* addItem(page, title)
             yield* seeAttached(page, cardIn('todo', title))
+            yield* Effect.promise(async () => {
+              await page.locator(cardIn('todo', title)).press('x')
+              const picks = page.locator('#backlog-picks[aria-label="1 picked"]')
+              await picks.waitFor()
+              const bar = await picks.boundingBox()
+              const dock = await page.locator('#backlog-capture').boundingBox()
+              assert.ok(bar && dock && bar.y + bar.height <= dock.y, 'the pick bar stays above the composer')
+              await page.locator('#backlog-picks-close').click()
+            })
 
             // Keyboard: `s` on the focused card opens its Status menu (Linear's), and a status moves it there.
             yield* Effect.promise(() => page.locator(cardIn('todo', title)).focus())
