@@ -24,7 +24,7 @@ import { SelectField } from '@notrecode/web-plugin/select-field'
 import { PanelParts } from '@notrecode/web-plugin/panel'
 import { PanelUrl, type PanelUrlValues } from '@notrecode/web-plugin/url-state'
 import { ThreadModelRoute } from '@notrecode/agent-loop/contracts'
-import { Clock, Context, Effect, Layer, Record, Schema, Stream } from 'effect'
+import { Clock, Context, Effect, Layer, Queue, Record, Schema, Stream } from 'effect'
 import { BoardView, BoardViews, type Group } from '../board-view.ts'
 import { Capture } from '../capture.ts'
 import {
@@ -181,6 +181,8 @@ export const BacklogMessage = UiSchema.TaggedEnum({
   SuggestionAnswered: { id: Schema.String, accept: Schema.Boolean },
   OverflowToggled: { open: Schema.Boolean },
   FiltersCleared: {},
+  LayoutPicked: { layout: Schema.Literals(BoardViews.layouts) },
+  LayoutHints: { held: Schema.Boolean },
   /** A key on the board, its modifiers, whether it was typed into a field, and the card it was pressed on ('' elsewhere). */
   Keyed: { key: Schema.String, shift: Schema.Boolean, mod: Schema.Boolean, alt: Schema.Boolean, editable: Schema.Boolean, at: Schema.String },
   /** A click on a card: Shift extends the pick to it, Cmd/Ctrl toggles it, a plain click opens its page. */
@@ -1511,6 +1513,7 @@ const BacklogModel = Schema.Struct({
   error: Schema.String,
   /** Why the last live read failed; '' once one answers. */
   readError: Schema.String,
+  hints: Schema.Boolean,
   /** Counts the person's Retry presses: each reads the board at once. */
   reads: Schema.Int,
   /** A move to done of an item whose review is pending, waiting for the person to accept that review. */
@@ -1707,7 +1710,7 @@ const showUrlView = (board: BacklogModel, view: BoardView): BoardStep => ({
 
 const writeView = (board: BacklogModel, view: BoardView): BoardStep => ({
   model: { ...board, view, viewPicked: true },
-  commands: [boardUrl.save(BoardViews.toParams(view))],
+  commands: [boardUrl.save(BoardViews.toParams(view)), ...(view.layout === 'feed' && board.view.layout !== 'feed' ? [SuggestTriage.make()] : [])],
 })
 
 const vertical = new Map<string, 'up' | 'down'>([
@@ -1972,6 +1975,11 @@ const answered = new Set([
 const keyHandler =
   (model: BacklogModel, at: string) =>
   ({ key, shift, ctrl, meta, alt, editable }: Html.KeyPayload): BacklogMessage | undefined => {
+    if (model.menu === null && !alt && !shift && meta !== ctrl) {
+      const layout = BoardViews.layouts[Number(key) - 1]
+      if (layout !== undefined) return BacklogMessage.Viewed({ view: { ...model.view, layout } })
+    }
+    if ((meta || ctrl || alt) && /^\d$/u.test(key)) return undefined
     const digit = model.menu !== null && /^\d$/u.test(key)
     if (!answered.has(key) && !digit) return undefined
     if (editable && key !== 'Escape') return undefined
@@ -3148,7 +3156,13 @@ const header = (context: Board) => {
       PanelParts.segmented(h, {
         label: 'Layout',
         value: model.view.layout,
-        options: BoardViews.layouts.map(layout => ({ value: layout, label: layoutNames[layout], icon: layoutGlyphs[layout], labelHidden: 'narrow' })),
+        options: BoardViews.layouts.map((layout, index) => ({
+          value: layout,
+          label: layoutNames[layout],
+          icon: layoutGlyphs[layout],
+          labelHidden: 'narrow',
+          ...(model.hints ? { keyHint: String(index + 1) } : {}),
+        })),
         onPick: layout => BacklogMessage.Viewed({ view: { ...model.view, layout } }),
         marker: 'data-backlog-layout',
       }),
@@ -3220,6 +3234,42 @@ const emptyView = ({ h, model }: Board) =>
           ),
       ]
 
+// Focus may still belong to the selected shell tab. Only its own panel handles that shortcut.
+export const LayoutKeys = Mount.makeStream('BacklogLayoutKeys', { args: {} }, (element: Element) =>
+  Stream.callback<BacklogMessage>(queue =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const owner = element.ownerDocument
+        const controller = new AbortController()
+        const options = { signal: controller.signal }
+        const clear = () => Queue.offerUnsafe(queue, BacklogMessage.LayoutHints({ held: false }))
+        owner.defaultView?.addEventListener('blur', clear, options)
+        owner.addEventListener('focusout', event => {
+          if (!(event.relatedTarget instanceof Node && element.contains(event.relatedTarget))) clear()
+        }, options)
+        owner.addEventListener('keyup', event => {
+          if (event.key === 'Meta' || event.key === 'Control') clear()
+        }, options)
+        owner.addEventListener('keydown', event => {
+          if (event.defaultPrevented || event.altKey || event.shiftKey || event.metaKey === event.ctrlKey) return
+          if (!(event.target instanceof Element)) return
+          const inside = element.contains(event.target)
+          const tab = event.target.closest('[role="tab"][aria-selected="true"]')
+          if (!inside && !owner.getElementById(tab?.getAttribute('aria-controls') ?? '')?.contains(element)) return
+          if (event.key === 'Meta' || event.key === 'Control') Queue.offerUnsafe(queue, BacklogMessage.LayoutHints({ held: true }))
+          if (inside) return
+          const layout = BoardViews.layouts[Number(event.key) - 1]
+          if (layout === undefined) return
+          event.preventDefault()
+          Queue.offerUnsafe(queue, BacklogMessage.LayoutPicked({ layout }))
+        }, options)
+        return controller
+      }),
+      controller => Effect.sync(() => controller.abort()),
+    ),
+  ),
+)
+
 const board = (context: Board) => {
   const model = context.model
   const h = context.h
@@ -3233,6 +3283,7 @@ const board = (context: Board) => {
     .class(classes(styles.layer, phoneTargets))
     .attr('aria-label', 'Board')
     .on('keydown', keyHandler(model, ''), { preventDefault: true })
+    .onMount(LayoutKeys({}))
     .children(
       header(context),
       // Each overlay sits in a slot that is always drawn, so opening one never shifts the board, and a focused card
@@ -3311,6 +3362,7 @@ export const BacklogNoDeps = BacklogDef.make({
       created: null,
       error: '',
       readError: '',
+      hints: false,
       reads: 0,
       confirming: null,
       menu: null,
@@ -3368,10 +3420,9 @@ export const BacklogNoDeps = BacklogDef.make({
     ReadFailed: ($, { message }) => $.evolve({ readError: message, available: $.model.available === 'loading' ? 'failed' : $.model.available }),
     Selected: ($, { id }) => step($, openItem({ ...$.model, caret: id }, id, $.model.open)),
     Stepped: ($, { by }) => step($, stepItem($.model, by)),
-    Viewed: ($, { view }) => {
-      const next = writeView($.model, view)
-      return view.layout === 'feed' && $.model.view.layout !== 'feed' ? step($, { ...next, commands: [...next.commands, SuggestTriage.make()] }) : step($, next)
-    },
+    LayoutPicked: ($, { layout }) => step($, writeView($.model, { ...$.model.view, layout })),
+    LayoutHints: ($, { held }) => ($.model.hints === held ? $ : $.evolve({ hints: held })),
+    Viewed: ($, { view }) => step($, writeView($.model, view)),
     FiltersCleared: $ =>
       step($, writeView($.model, { ...$.model.view, attention: false, priorities: [], assignees: [], labels: [], statuses: [], search: '' })),
     GroupToggled: ($, { key }) => $.evolve({ folded: toggled($.model.folded, key) }),

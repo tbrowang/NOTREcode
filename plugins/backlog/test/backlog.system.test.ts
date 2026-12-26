@@ -143,6 +143,21 @@ describe('web: backlog board', () => {
             yield* click(page, 'button', 'Board')
             // The board is the backlog plugin's panel: drawn in the layout, not over it, so the page's own chrome stays.
             yield* seeVisible(page, '#backlog')
+            yield* Effect.promise(async () => {
+              const tab = page.locator('[data-backlog-layout="board"]')
+              const hint = tab.locator('kbd')
+              await tab.focus()
+              await page.keyboard.down('Control')
+              await hint.waitFor()
+              await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+              await hint.waitFor({ state: 'hidden' })
+              await page.keyboard.up('Control')
+              await page.keyboard.down('Control')
+              await hint.waitFor()
+              await tab.evaluate(element => element.blur())
+              await hint.waitFor({ state: 'hidden' })
+              await page.keyboard.up('Control')
+            })
             yield* seeVisible(page, '#backlog-column-todo')
             if (!phone(viewport)) yield* seeVisible(page, '[data-rail-foot] #open-settings')
             // Its filter is the plugin's URL parameter (`p.backlog.board.filter`): Back and Forward over a link that names

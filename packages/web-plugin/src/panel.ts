@@ -6,6 +6,7 @@ import { documentColumnClass } from './document-column.ts'
 import { gripGlyph } from './grip.ts'
 import { HintActions } from './hint-actions.ts'
 import { iconMasks } from './icons.ts'
+import { Ui } from './parts.ts'
 import { statusDot } from './status-dot.ts'
 
 /**
@@ -519,6 +520,7 @@ interface SegmentedOptions<M, V extends string> {
     readonly value: V
     readonly label: string
     readonly count?: number
+    readonly keyHint?: string
     readonly icon?: string
     readonly tip?: string
     readonly labelHidden?: 'always' | 'narrow'
@@ -696,6 +698,7 @@ export class PanelParts {
               option.icon !== undefined && h.span.class(`${option.icon} ${panelClasses.segmentIcon}`).attr('aria-hidden', 'true'),
               option.labelHidden === undefined && option.label,
               option.labelHidden === 'narrow' && h.span.class(panelClasses.segmentLabelNarrow).attr('aria-hidden', 'true').children(option.label),
+              option.keyHint !== undefined && h.kbd.class(Ui.kbdKey).children(option.keyHint),
               option.count !== undefined && h.span.class(panelClasses.segmentCount).children(String(option.count)),
             ),
         ),
