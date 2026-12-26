@@ -7,7 +7,7 @@ import type { ArrangementSpec } from './arrangement.ts'
 import type { Invocation, ScopeModel } from './invocation.ts'
 import type { AnyOperation, OperationDef, StreamKind, UnaryKind } from './operation.ts'
 import type { PlanCachePolicy, PlanCacheStats } from './plan-cache.ts'
-import type { ObserverFailureHandler } from './plan.ts'
+import type { Judgement, ObserverFailureHandler } from './plan.ts'
 import type { Plugin } from './plugin.ts'
 
 /**
@@ -149,6 +149,12 @@ export interface KernelShape {
     /** `arrangement`: preview the plan with this arrangement instead of the current one (nothing swaps). */
     options?: { readonly arrangement?: ArrangementSpec },
   ) => Effect.Effect<PlanExplanation, ResolutionError>
+  /**
+   * What the guards would answer this caller for this call, without making it: no implementation, preparer or observer
+   * runs and no decision is recorded. For a call that sets up another one to be made later, so both ask alike. The
+   * guards see `OnlyJudged`.
+   */
+  readonly judge: (operationId: string, input: ErasedEncoded) => Effect.Effect<Judgement, InvokeError>
   readonly operations: Effect.Effect<ReadonlyArray<AnyOperation>>
   readonly operation: (operationId: string) => Effect.Effect<AnyOperation, ResolutionError>
   readonly generation: Effect.Effect<GenerationInfo>
@@ -195,6 +201,12 @@ export const AbsentOperation = Context.Reference<((operationId: string) => Effec
  * nothing is reported to `AbsentOperation`, so a command that started only some plugins knows its answer lacks one.
  */
 export const isLoaded = (kernel: Pick<KernelShape, 'operation'>, operationId: string): Effect.Effect<boolean> => Effect.isSuccess(kernel.operation(operationId))
+
+/**
+ * True while guards answer `Kernel.judge`: the call they judge does not run now. A guard that would change the call
+ * instead of only allowing it reads this, because the change would reach nothing.
+ */
+export const OnlyJudged = Context.Reference<boolean>('notrecode/OnlyJudged', { defaultValue: () => false })
 
 export class KernelNotReady extends Schema.TaggedError<KernelNotReady>()('KernelNotReady', { message: Schema.String, hint: Schema.String }) {}
 

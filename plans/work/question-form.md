@@ -10,6 +10,7 @@ audience: internal
 - [ ] Answer every question of a batch inline in the thread with its options visible, never open a side panel from Answer, and keep the thread card, the Questions panel and the inbox in sync the moment one of them answers ^tf0vy60v state:open owner:agent
 - [ ] A partly answered question batch must hand the given answers to the agent: when one of three was answered and the rest were withdrawn, the agent said no answers came back and used its own defaults ^as505ds9 state:open owner:agent
 - [x] A parent agent run by Claude Code, Codex or another CLI answers its subagent's question or passes it up: `questions.answerSubagent` and `questions.escalate` refused it because its calls arrive through the MCP server; another thread's agent, the asking subagent and a client outside that turn stay refused ^q7ans3mc
+- [ ] The answers of an approval stay in sight while a tall card scrolls: Reject and Allow once sit under the call and its sentence, so a card with a long command is scrolled to its end before they show. Waits because it changes every approval card, so it needs a visual review of its own ^tcard4ns state:open owner:agent #web
 
 Owner asks `^tf0vy60v` and `^as505ds9` (2026-12-21, thread `dc75809d`): a batch of three questions drew a status box plus a
 second card with only question 1 and no options; Answer opened the Questions side panel; answering in the panel updated the

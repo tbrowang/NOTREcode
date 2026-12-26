@@ -132,6 +132,26 @@ describe('approval envelopes', () => {
     }),
   )
 
+  live('a call that sets up a command is inside only when that command is', () =>
+    Effect.gen(function* () {
+      const dirs = yield* scratch
+      yield* session(
+        { home: dirs.home, workspace: dirs.workspace, approvals: { defaultMode: 'ask' }, turns: [{ text: ['done'] }] },
+        Effect.gen(function* () {
+          const kernel = yield* Kernel
+          const threadId = yield* startThread('watch a command')
+          const watch = (target: string) =>
+            kernel.invoke(envelopesInvoke, { operationId: 'wake.me', input: { threadId, on: 'poll', target } }).pipe(asAgent(threadId))
+          yield* kernel.invoke(envelopesCreate, { threadId, scope: { operations: ['wake.me'] } })
+          assert.strictEqual((yield* watch('git status'))._tag, 'Outside', 'wake.me alone covers no command')
+          yield* kernel.invoke(envelopesCreate, { threadId, scope: { operations: ['wake.me', 'shell.run'], commands: ['git status*'] } })
+          assert.strictEqual((yield* watch('git fetch'))._tag, 'Outside')
+          assert.strictEqual((yield* watch('git status --short'))._tag, 'Admitted')
+        }),
+      )
+    }),
+  )
+
   live('a plugin that forges an envelope admission cannot run an asking call', () =>
     Effect.gen(function* () {
       const dirs = yield* scratch

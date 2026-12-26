@@ -1,6 +1,7 @@
 import { type Contribution, contributeEach, type EachContribution, Verdict } from '@notrecode/kernel/contribution'
 import { OperationDenied } from '@notrecode/kernel/errors'
 import { CurrentInvocation, type Invocation } from '@notrecode/kernel/invocation'
+import { OnlyJudged } from '@notrecode/kernel/kernel-service'
 import { type AnyOperation } from '@notrecode/kernel/operation'
 import { agentStopCheck, ToolFeedback } from '@notrecode/agent-loop/seams'
 import { Clock, Effect, Option, Schema } from 'effect'
@@ -137,20 +138,25 @@ const preToolUse = (hook: ActiveHook, runtime: HookRuntime): ReadonlyArray<EachC
       })
       const decided = preToolUseVerdict(hook, run)
       const updated = Option.getOrUndefined(run.output)?.hookSpecificOutput?.updatedInput
-      if (decided.verdict._tag === 'Allow' && updated !== undefined) runtime.rewrites.set(key, { _tag: 'Rewrite', input: updated })
+      const wanted = updated === undefined ? encoded : ClaudeHooks.fromClaudeInput(operation.id, encoded, updated)
+      const changes = decided.verdict._tag === 'Allow' && updated !== undefined
+      // The call is only set up for later, so the rewrite would reach nothing: refused, with the call the hook wants.
+      const unapplied = changes && (yield* OnlyJudged) && JSON.stringify(wanted) !== JSON.stringify(encoded)
+      const reason = unapplied ? `hook ${hook.id} changes this call to ${JSON.stringify(wanted)}. Use that instead` : decided.reason
+      if (changes && !unapplied) runtime.rewrites.set(key, { _tag: 'Rewrite', input: updated })
       yield* runtime.record({
         at: yield* Clock.currentTimeMillis,
         hook: hook.id,
         event: 'PreToolUse',
         operation: operation.id,
         exitCode: run.exitCode,
-        outcome: decided.outcome,
+        outcome: unapplied ? 'deny' : decided.outcome,
         correlationId: invocation.correlationId,
-        ...(decided.reason === undefined ? {} : { reason: decided.reason }),
+        ...(reason === undefined ? {} : { reason }),
       })
       if (decided.outcome === 'error') yield* Effect.logWarning(`hook ${hook.id} (${hook.source}) failed and did not block: ${decided.reason ?? ''}`)
 
-      return decided.verdict
+      return unapplied ? Verdict.deny(reason ?? '') : decided.verdict
     })
   const rewrite = (operation: AnyOperation) => (input: (typeof operation)['input']['Type']) =>
     Effect.gen(function* () {

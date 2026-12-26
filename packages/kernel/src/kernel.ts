@@ -33,6 +33,7 @@ import {
   type PinRef,
   PlanObserver,
   AbsentOperation,
+  OnlyJudged,
   type ReloadOptions,
 } from './kernel-service.ts'
 import { CurrentPin } from './pin.ts'
@@ -961,6 +962,22 @@ export const makeKernel = Effect.fn('kernel make')(function* <const P extends Re
         if (plan instanceof ResolutionError) return Effect.fail(plan)
         const off = current.disabled.get(operation.id)
         return Effect.succeed(off === undefined ? plan.explanation : { ...plan.explanation, skipped: [...plan.explanation.skipped, ...off] })
+      }),
+
+    judge: (operationId, input) =>
+      Effect.gen(function* () {
+        const operation = yield* encodedOperation(operationId, undefined)
+        const decoded = yield* EncodedBoundary.decodeInput(operation, input)
+        const generation = generationFor(yield* CurrentPin)
+        if (generation instanceof PlanDrift) return yield* generation
+        const plan = resolve(generation, operation, yield* CurrentInvocation, decoded)
+        if (plan instanceof ResolutionError) return yield* plan
+        settings.watch?.reached?.(operationId)
+        yield* track(generation)
+
+        return yield* plan
+          .judge(decoded)
+          .pipe(Effect.provideService(Kernel, kernel), Effect.provideService(OnlyJudged, true), Effect.ensuring(untrack(generation)))
       }),
 
     operations: Effect.sync(() => [...current.operations.values()]),

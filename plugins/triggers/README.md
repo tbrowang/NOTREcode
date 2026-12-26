@@ -210,6 +210,14 @@ nothing), `quietLimitMillis` (86400000, a day: how long a one-time wait may see 
     is told once: as the wake it waited for while the trigger is younger than the quiet limit, else as a message that
     starts no turn. A standing poll never ends, and an open pull request is waited for however long.
     An archived thread gets neither a turn nor a message: the row says it is archived, and to restore it and arm a new wake.
+11. **Arming a command asks what running it asks.** `wake.me`, `triggers.create` and `triggers.update` ask the guards of
+    `shell.run` about the command their source holds (`kernel.judge`), and those of the operation an `Invoke` action
+    names, as the same caller in the same thread: same mode, same kept approvals, same answer when nobody can approve.
+    It is asked once, and the approval says that the command runs again and again, how often, and shows it to its end. A
+    trigger that is stored keeps running, and a change that leaves the command alone does not ask. "Allow for this
+    thread" given for `shell.run` covers arming a command too. Given for arming one, it covers arming others in that
+    thread, and no command run and no plain wake; given for a plain wake it covers no command. Nobody is asked when a
+    trigger fires, so an operation that would be stopped there is refused when it is armed, with what to do instead.
 
 ## Tests
 
@@ -236,6 +244,8 @@ nothing), `quietLimitMillis` (86400000, a day: how long a one-time wait may see 
 8. `ended-wake.test.ts`: an archived thread and the same one restored, a spent timer, a cancelled run, an unknown run after its hour and a one-time poll with nothing new
    for the quiet limit each end and tell their thread once; a standing poll beside it goes on and a moving one stays
    armed.
+9. Arming a command: `plugins/agent-loop/test/armed-commands.test.ts` (asks by all three calls, a no, a yes that then
+   fires, a mode that does not ask, an unchanged command, kept approvals, a stored trigger).
 
 ## Open
 

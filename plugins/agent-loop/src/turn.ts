@@ -4,7 +4,7 @@ import { ParticipantSchema } from '@notrecode/kernel/delegation'
 import { WireError } from '@notrecode/kernel/errors'
 import { type Invocation, type Participant, withInvocation } from '@notrecode/kernel/invocation'
 import { Kernel } from '@notrecode/kernel/kernel-service'
-import { type AnyOperation, repeatable } from '@notrecode/kernel/operation'
+import { type AnyOperation, type CarriedCall, repeatable } from '@notrecode/kernel/operation'
 import { CurrentPin } from '@notrecode/kernel/pin'
 import { invoke } from '@notrecode/kernel/kernel-service'
 import type { ApprovalGrantsShape } from '@notrecode/runs'
@@ -18,7 +18,7 @@ import { ReasoningEffort } from '@notrecode/runtime-contracts/reasoning-effort'
 import { modelsLimits } from '@notrecode/models'
 import { lockedThreads } from '@notrecode/threads/ancestry'
 import { type MessagePart, type ModelChange, modelChangePartKind, messagesList } from '@notrecode/threads/contracts'
-import { Deferred, Duration, Effect, Exit, Random, Ref, Schema } from 'effect'
+import { Deferred, Duration, Effect, Exit, Option, Random, Ref, Schema } from 'effect'
 import { type Exposure, toolsExposed } from '@notrecode/runtime-contracts/exposure'
 import { toolsSearch } from '@notrecode/mcp/contracts/search'
 import { shellRun, workspaceRoot } from '@notrecode/tools-core/contracts'
@@ -100,7 +100,7 @@ const ModelAttempt = Schema.Union([LimitedStep, ModelStep])
 
 const ToolOutcome = Schema.Union([
   Schema.TaggedStruct('Done', { output: Schema.Json, isError: Schema.Boolean, interrupted: Schema.optionalKey(Schema.Boolean) }),
-  Schema.TaggedStruct('NeedsApproval', { reason: Schema.String }),
+  Schema.TaggedStruct('NeedsApproval', { reason: Schema.String, covers: Schema.optionalKey(Schema.String) }),
 ])
 type ToolOutcome = typeof ToolOutcome.Type
 
@@ -279,6 +279,30 @@ const withFeedback = (outcome: ToolOutcome, notes: ReadonlyArray<ToolFeedbackNot
 /** What a thread that only reads may still call (`OnlyReads.refusal`). */
 const apart = { sandboxed: shellRun.id, forwards: 'tools.call' }
 
+/** The calls a tool call sets up to be made later (`OperationDef.carries`); none when its input does not decode. */
+const carriedBy = (operation: AnyOperation | undefined, input: typeof Schema.Json.Type): ReadonlyArray<CarriedCall> =>
+  operation?.carries === undefined
+    ? []
+    : Option.match(Schema.decodeUnknownOption(Schema.toCodecJson(operation.input))(input), {
+        onNone: () => [],
+        onSome: decoded => operation.carries?.(decoded) ?? [],
+      })
+
+/** What the agent's preset refuses: the call, or one it sets up to be made later. */
+const presetRefusal = Effect.fn('preset refusal')(function* (
+  agent: ResolvedAgent,
+  call: { readonly operationId: string; readonly input: typeof Schema.Json.Type },
+) {
+  const own = AgentPresets.refusal(agent, call.operationId, call.input)
+  if (own !== undefined || agent.preset === undefined) return own
+  const kernel = yield* Kernel
+  const operation = Option.getOrUndefined(yield* Effect.option(kernel.operation(call.operationId)))
+
+  return carriedBy(operation, call.input)
+    .map(carried => AgentPresets.refusal(agent, carried.operation, carried.input))
+    .find(refused => refused !== undefined)
+})
+
 const runTool = Effect.fn('tool run')(function* (call: ToolCallRecord, as: Invocation, agent: ResolvedAgent, mode: AgentMode) {
   const kernel = yield* Kernel
   if (call.operationId === null)
@@ -294,7 +318,7 @@ const runTool = Effect.fn('tool run')(function* (call: ToolCallRecord, as: Invoc
     const operation = yield* Effect.option(kernel.operation(call.operationId))
     if (operation._tag === 'None' || operation.value.kind !== 'query') return planRefusal(call.operationId)
   }
-  const refused = AgentPresets.refusal(agent, call.operationId, call.input)
+  const refused = yield* presetRefusal(agent, { operationId: call.operationId, input: call.input })
   if (refused !== undefined) return { _tag: 'Done', output: { error: refused }, isError: true } satisfies ToolOutcome
   const input = call.operationId === toolsSearch.id ? yield* DeferredTools.scopeSearch(agent, call.input) : call.input
   const notes = yield* Ref.make<ReadonlyArray<ToolFeedbackNote>>([])
@@ -306,7 +330,8 @@ const runTool = Effect.fn('tool run')(function* (call: ToolCallRecord, as: Invoc
     Effect.map((output): ToolOutcome => ({ _tag: 'Done', output, isError: false })),
     Effect.catch(error =>
       Effect.gen(function* () {
-        if (error._tag === 'ApprovalRequired') return { _tag: 'NeedsApproval', reason: error.reason } satisfies ToolOutcome
+        if (error._tag === 'ApprovalRequired')
+          return { _tag: 'NeedsApproval', reason: error.reason, ...(error.covers === undefined ? {} : { covers: error.covers }) } satisfies ToolOutcome
         if (error._tag === 'SchemaError')
           return {
             _tag: 'Done',
@@ -322,6 +347,18 @@ const runTool = Effect.fn('tool run')(function* (call: ToolCallRecord, as: Invoc
 
   return withFeedback(outcome, yield* Ref.get(notes))
 })
+
+/** The ask of an agent that asks before every change. One that sets up other calls says so and stands for setting them up, never for a plain call of its tool. */
+const asksFor = (agent: ResolvedAgent, carried: ReadonlyArray<CarriedCall>): ToolOutcome => {
+  const reason = `agent ${agent.id} asks before every change`
+  if (carried.length === 0) return { _tag: 'NeedsApproval', reason }
+
+  return {
+    _tag: 'NeedsApproval',
+    reason: [...new Set(carried.map(call => call.note)), reason].join(' · '),
+    covers: [...new Set(carried.map(call => call.operation))].join('+'),
+  }
+}
 
 /** A title set after `wants to`: `Write to the demo journal` reads as `write to the demo journal`. */
 const midSentence = (title: string) => title.charAt(0).toLowerCase() + title.slice(1)
@@ -801,7 +838,7 @@ export const turnBody = (deps: TurnDeps) => (input: TurnInput) =>
           agent.approvalMode === 'ask' &&
           operation !== undefined &&
           operation.kind === 'mutation' &&
-          AgentPresets.refusal(agent, operation.id, call.input) === undefined
+          (yield* presetRefusal(agent, { operationId: operation.id, input: call.input })) === undefined
         const options = { output: ToolOutcome, repeatable: operation === undefined || repeatable(operation) }
         /** Runs the call, unless an earlier drive was cut off inside it and a second run could repeat its effect. */
         const unlessCutOff = <E, R>(cutOff: boolean, run: Effect.Effect<ToolOutcome, E, R>) =>
@@ -819,9 +856,7 @@ export const turnBody = (deps: TurnDeps) => (input: TurnInput) =>
               // An envelope runs the call here too, so a cut-off attempt may have happened even when the agent asks first.
               const tried = yield* unlessCutOff(
                 cutOff,
-                asks
-                  ? Effect.succeed<ToolOutcome>({ _tag: 'NeedsApproval', reason: `agent ${agent.id} asks before every change` })
-                  : steerableTool(call, operation, { step, through }),
+                asks ? Effect.succeed<ToolOutcome>(asksFor(agent, carriedBy(operation, call.input))) : steerableTool(call, operation, { step, through }),
               )
               yield* slot.ready(tried._tag === 'NeedsApproval')
               const outcome: ToolOutcome = tried._tag === 'NeedsApproval' ? ((yield* viaEnvelope(call, as)) ?? tried) : tried
@@ -839,8 +874,11 @@ export const turnBody = (deps: TurnDeps) => (input: TurnInput) =>
             output: { error: `unknown tool: ${unknownToolName(call.toolName)}; call one of the offered tools` },
             isError: true,
           } satisfies ToolOutcome
-        const rememberKey = [input.threadId, operation.id, personOf(as.participant)].join('\u0000')
-        const rememberedBy = yield* deps.remembered.find(rememberKey)
+        const keptFor = (what: string) => [input.threadId, what, personOf(as.participant)].join('\u0000')
+        // A call that sets up another one keeps its yes under a key of its own: it is never a yes to that other call.
+        const rememberKey = keptFor(first.covers === undefined ? operation.id : `sets-up:${first.covers}`)
+        const rememberedBy =
+          (yield* deps.remembered.find(rememberKey)) ?? (first.covers === undefined ? undefined : yield* deps.remembered.find(keptFor(first.covers)))
         const sentence = yield* approvalSentence({ agent, operation, reason: first.reason })
         const request = {
           tool: operation.id,

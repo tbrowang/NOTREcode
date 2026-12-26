@@ -29,6 +29,8 @@ type PlanOutput = Effect.Effect<unknown, unknown, Kernel> | Stream.Stream<unknow
 /** One compiled pipeline. `run` returns an Effect for unary operations and a Stream for streaming ones. */
 export interface CompiledPlan {
   readonly run: (input: ErasedValue) => PlanOutput
+  /** What the guards say about `input`, and nothing else: no implementation, preparer, observer or decision record. */
+  readonly judge: (input: ErasedValue) => Effect.Effect<Judgement, never, Kernel>
   readonly explanation: PlanExplanation
 }
 
@@ -173,7 +175,29 @@ const selectImpl = (operationId: string, candidates: ReadonlyArray<Impl>, scopes
   }
 }
 
+/** The strictest verdict of a call's guards, and the contribution that gave it. */
+export interface Judgement {
+  readonly verdict: Verdict
+  /** `pluginId/name`; absent when no guard applies. */
+  readonly by?: string
+}
+
 const verdictRank = { Allow: 0, Defer: 1, Ask: 2, Deny: 3 } satisfies Record<Verdict['_tag'], number>
+
+const allowed: Verdict = { _tag: 'Allow' }
+
+interface Judged {
+  readonly item: Registered
+  readonly verdict: Verdict
+}
+
+/** Deny > Ask > Defer > Allow. Among equal asks one that names the call it stands for wins, else the first in order. */
+const strictest = (verdicts: ReadonlyArray<Judged>): Judged | undefined => {
+  const weight = ({ verdict }: Judged) => verdictRank[verdict._tag] + (verdict._tag === 'Ask' && verdict.covers !== undefined ? 0.5 : 0)
+  let worst: Judged | undefined
+  for (const entry of verdicts) if (worst === undefined || weight(entry) > weight(worst)) worst = entry
+  return worst
+}
 
 // oxlint-disable-next-line typescript/no-explicit-any -- plans are type-erased; see erase.ts
 type Run = (input: any) => PlanOutput
@@ -286,8 +310,18 @@ export const compilePlan = (plan: PlanInput): CompiledPlan | ResolutionError => 
     skipped,
   }
 
+  const judgeAll = (input: ErasedValue) =>
+    Effect.forEach(admits, item => Effect.map(item.spec.guard(input), verdict => ({ item, verdict })), {
+      concurrency: admits.length > 1 ? 'unbounded' : 1,
+    })
+  const judge: CompiledPlan['judge'] = input =>
+    Effect.map(judgeAll(input), verdicts => {
+      const worst = strictest(verdicts)
+      return worst === undefined ? { verdict: allowed } : { verdict: worst.verdict, by: worst.item.id }
+    })
+
   const core = implRun(selection)
-  if (direct) return { run: core, explanation }
+  if (direct) return { run: core, judge, explanation }
 
   const chain: Run = arounds.ordered.reduceRight<Run>((next, item) => (item.spec.phase === 'around' ? item.spec.wrap(next) : next), core)
   const finalizers = finalizes.ordered.filter((item): item is Registered<SpecOf<'finalize'>> => item.spec.phase === 'finalize').reverse()
@@ -318,18 +352,15 @@ export const compilePlan = (plan: PlanInput): CompiledPlan | ResolutionError => 
     admits.length === 0
       ? Effect.void
       : Effect.gen(function* () {
-          const verdicts = yield* Effect.forEach(admits, item => Effect.map(item.spec.guard(input), verdict => ({ item, verdict })), {
-            concurrency: admits.length > 1 ? 'unbounded' : 1,
-          })
+          const verdicts = yield* judgeAll(input)
           const log = yield* DecisionLog
           const current = yield* CurrentInvocation
-          let worst: { readonly item: Registered; readonly verdict: Verdict } | undefined
-          const allowed = log.recordsAllowed?.() === true
+          const recordsAllowed = log.recordsAllowed?.() === true
           for (const entry of verdicts) {
-            if (allowed || entry.verdict._tag !== 'Allow')
+            if (recordsAllowed || entry.verdict._tag !== 'Allow')
               log.record({ operationId: operation.id, contribution: entry.item.id, verdict: entry.verdict, correlationId: current.correlationId })
-            if (!worst || verdictRank[entry.verdict._tag] > verdictRank[worst.verdict._tag]) worst = entry
           }
+          const worst = strictest(verdicts)
           if (worst?.verdict._tag === 'Deny') {
             yield* notify({ _tag: 'Denied', input, reason: worst.verdict.reason, by: worst.item.id })
             return yield* new OperationDenied({
@@ -357,6 +388,7 @@ export const compilePlan = (plan: PlanInput): CompiledPlan | ResolutionError => 
               reason: worst.verdict.reason,
               by: worst.item.id,
               hint: errorHints.approval(operation.id),
+              ...(worst.verdict.covers === undefined ? {} : { covers: worst.verdict.covers }),
             })
           }
         })
@@ -415,7 +447,7 @@ export const compilePlan = (plan: PlanInput): CompiledPlan | ResolutionError => 
           )
         }),
       )
-    return { run, explanation }
+    return { run, judge, explanation }
   }
 
   // Compose only the stages this plan has, once, so a plan pays for the phases it uses and nothing else.
@@ -436,5 +468,5 @@ export const compilePlan = (plan: PlanInput): CompiledPlan | ResolutionError => 
       : preparers.length === 0
         ? input => Effect.andThen(admit(input), observed(input))
         : input => Effect.flatMap(prepare(input), observed)
-  return { run, explanation }
+  return { run, judge, explanation }
 }

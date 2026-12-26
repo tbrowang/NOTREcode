@@ -208,6 +208,7 @@ const main = Effect.gen(function* () {
     streamEncoded: () => Stream.unwrap(unsupported('Kernel.streamEncoded')),
     streamEncodedElements: () => Stream.unwrap(unsupported('Kernel.streamEncodedElements')),
     explain: () => unsupported('Kernel.explain'),
+    judge: () => unsupported('Kernel.judge'),
     operations: Effect.sync(() => [...definitions.values()]),
     operation: operationId =>
       Option.match(Option.fromNullishOr(definitions.get(operationId)), {

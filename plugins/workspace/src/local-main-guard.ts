@@ -347,7 +347,11 @@ export const localMainGuardContributions = (options: LocalMainGuardOptions) => {
         guard: input =>
           Effect.gen(function* () {
             const kernel = yield* Kernel
-            const root = yield* kernel.invoke(workspaceRoot, {}).pipe(Effect.option)
+            // A caller without a project folder has no root to name, and `workspace.root` says so by dying.
+            const root = yield* kernel.invoke(workspaceRoot, {}).pipe(
+              Effect.option,
+              Effect.catchDefect(() => Effect.succeedNone),
+            )
             const cwd = Option.getOrUndefined(Option.map(root, found => options.path.resolve(found.root, input.cwd ?? '.')))
 
             return yield* verdictOf(input.command, cwd)

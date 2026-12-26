@@ -218,6 +218,9 @@ describe('external hooks: Claude Code hooks.json runs unmodified as typed contri
         )
         const asked = yield* Effect.flip(kernel.invoke(shellRun, { command: 'curl example.com' }).pipe(asAgent))
         assert.deepStrictEqual([asked._tag, asked._tag === 'ApprovalRequired' ? asked.reason : ''], ['ApprovalRequired', 'network access'])
+        // Only judged (a command set up to run later): the rewrite would reach nothing, so the call is refused with what the hook wants.
+        const judged = yield* kernel.judge(shellRun.id, { command: 'sudo ls' }).pipe(asAgent)
+        assert.include(judged.verdict._tag === 'Deny' ? judged.verdict.reason : '', 'changes this call to {"command":"echo without sudo"}. Use that instead')
         // `*` selects tools only: fs.read is one, so the hook sees `Read` with `file_path`.
         assert.strictEqual(yield* kernel.invoke(fsRead, { path: 'a.txt' }).pipe(asAgent), 'contents of a.txt')
       }).pipe(Effect.scoped, Effect.provide(services)),

@@ -6,6 +6,14 @@ export type StreamKind = 'stream' | 'subscription'
 export type Kind = UnaryKind | StreamKind
 export type Audience = 'default' | 'ui' | 'admin' | 'guest'
 
+/** A call another call sets up: its operation and encoded input. */
+export interface CarriedCall {
+  readonly operation: string
+  readonly input: Schema.Json
+  /** What it does and how often, as the person who approves it reads it: `this trigger runs this command again and again, every 5m: …`. */
+  readonly note: string
+}
+
 export interface OperationDef<I, O, E, K extends Kind> {
   readonly id: string
   readonly kind: K
@@ -66,6 +74,11 @@ export interface OperationDef<I, O, E, K extends Kind> {
   readonly error?: Schema.Codec<E, unknown>
   /** Static dispatch key (e.g. a tool name). Contributions can match on it without evaluating predicates. */
   readonly matchKey?: (input: I) => string
+  /**
+   * The calls this one sets up to be made later (a trigger's command, the operation its action invokes), encoded. Whoever
+   * decides about a call before it runs (an agent's own rules, an approval envelope) decides about these too.
+   */
+  readonly carries?: (input: I) => ReadonlyArray<CarriedCall>
   readonly onGenerationChange?: 'keep' | 'restart'
   /**
    * A live stream the transport may run and encode once for every subscriber that asks for the same thing, fanning

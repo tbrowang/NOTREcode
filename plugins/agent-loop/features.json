@@ -269,6 +269,46 @@
       ]
     },
     {
+      "id": "armed-commands",
+      "title": "A command an agent leaves running on a schedule asks once, before it starts",
+      "summary": "When an agent arms a wake or a trigger that runs a command, the thread's approval rules answer as for running that command: the approval shows the command and says that it runs again and again and how often. A yes arms it and it then runs without another question; a no arms nothing. A thread in full access does not ask, and a change that leaves the command alone does not ask again.",
+      "surfaces": ["agent"],
+      "operations": ["agent.run", "runs.approve", "runs.reject"],
+      "settings": [],
+      "proof": [
+        {
+          "kind": "unit",
+          "file": "plugins/agent-loop/test/armed-commands.test.ts",
+          "test": "asks in the mode that asks before commands, by wake.me, triggers.create and triggers.update, and says it repeats"
+        },
+        {
+          "kind": "unit",
+          "file": "plugins/agent-loop/test/armed-commands.test.ts",
+          "test": "a no arms nothing; a yes arms it, and it then runs and wakes the thread without another question"
+        },
+        {
+          "kind": "unit",
+          "file": "plugins/agent-loop/test/armed-commands.test.ts",
+          "test": "a mode that runs commands without asking arms one without asking, and a wake without a command never asks"
+        },
+        {
+          "kind": "unit",
+          "file": "plugins/agent-loop/test/armed-commands.test.ts",
+          "test": "\"Allow for this thread\" given for a command covers arming one there, and in no other thread"
+        },
+        {
+          "kind": "unit",
+          "file": "plugins/agent-loop/test/armed-commands.test.ts",
+          "test": "\"Allow for this thread\" given for arming a command covers arming another one there, and no command run"
+        },
+        {
+          "kind": "system",
+          "file": "plugins/agent-loop/test/armed-command-card.system.test.ts",
+          "test": "the card and the inbox show a long command to its end"
+        }
+      ]
+    },
+    {
       "id": "ask-the-user",
       "title": "An agent asks a question and waits for the answer",
       "summary": "questions.ask shows a question with choices (and an optional sandboxed HTML preview), becomes an inbox notification for the person behind the agent, and the waiting call resumes when a person answers: choices, typed words and attached files, or skip. A question stores where it was asked, so its card and a read by call never rescan the thread; a chat reply only proposes an answer the person confirms, and one reply answers one question; the agent can withdraw its own open question; an unanswered question expires after its timeout with a note the model can act on; the same call asked again by a resumed turn finds its question instead of asking twice; the CLI has notre questions list|get|answer|propose-answer|withdraw and a subagent's question is relayed to the top thread of its chain. In the messages the call's row says what was asked and where it stands, and opens on each question with its answer.",
@@ -781,7 +821,11 @@
           "screenshots": ["plugins/agent-loop/artifacts/only-reads/pending-desktop.webp", "plugins/agent-loop/artifacts/only-reads/pending-phone.webp"],
           "recordings": []
         },
-        "cli": { "scenes": [], "screenshots": [], "recordings": ["plugins/agent-loop/artifacts/only-reads.txt"] }
+        "cli": {
+          "scenes": [],
+          "screenshots": [],
+          "recordings": ["plugins/agent-loop/artifacts/only-reads.txt"]
+        }
       },
       "operations": ["agent.onlyReads"],
       "settings": ["approvals.onlyReads"],

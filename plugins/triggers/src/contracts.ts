@@ -2,6 +2,7 @@ import { Clauses } from '@notrecode/kernel/clause'
 import { ParticipantSchema } from '@notrecode/kernel/delegation'
 import { defineOperation } from '@notrecode/kernel/operation'
 import { Schema } from 'effect'
+import { ArmedCalls } from './armed.ts'
 
 /**
  * A trigger is the one wake primitive: a **source** (what can happen), an optional **where** filter on the event, and an
@@ -224,6 +225,7 @@ export const triggersCreate = defineOperation({
   description:
     'Creates a trigger: when the source emits an event matching `where` (`any` for OR, `not` to invert, every entry ANDed), run the action (wake a thread’s agent, start a run, invoke an operation, signal a waiting run, or `Steps` to run several in order). Deduplicated, rate limited and loop protected; see triggers.history for why it fired. Runs only when the user asked.',
   input: Schema.Struct({ ...TriggerSpec.fields, id: Schema.optionalKey(Schema.NonEmptyString) }),
+  carries: ArmedCalls.ofTrigger,
   output: Trigger,
   error: TriggerError,
 })
@@ -288,6 +290,7 @@ export const triggersUpdate = defineOperation({
     }),
     once: Schema.optionalKey(Schema.Boolean),
   }),
+  carries: ArmedCalls.ofTrigger,
   output: Trigger,
   error: TriggerError,
 })
@@ -486,6 +489,7 @@ export const wakeMe = defineOperation({
   description:
     'Schedules a wake-up of a thread’s agent: `on` timer (`target: "30m"`), cron, run (finished), thread (a new message; on your own thread the next one a person writes or an agent mails), process (exit/output), tests (finished), event, poll (output changed), script (stdout line), pr (`owner/repo#12`, `event: "merged"`), webhook, landing (`target`: fleet bookmark or commit id; queues its next push or refusal, follows the change into another line, and says so when no line has it). Creates a trigger whose action posts a message and runs the agent; end your turn after calling it. Runs only when the user or agent asked.',
   input: WakeInput,
+  carries: ArmedCalls.ofWake,
   output: Schema.Struct({ trigger: Trigger, summary: Schema.String }),
   error: TriggerError,
 })

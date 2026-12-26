@@ -10,6 +10,7 @@ const settled: ReadonlyMap<string, string> = new Map([
   ['plugins/plugin-manager/src/pack-engine.ts', 'writes the record of an installed pack; its settings go through the manager'],
   ['plugins/plugin-manager/src/whats-new.ts', 'writes what a person has read, no setting'],
   ['plugins/portals/src/plugin.ts', 'asks about its own operations alone, which are gone when it is off'],
+  ['plugins/triggers/src/arming.ts', 'asks about its own operations alone, which are gone when it is off'],
   ['plugins/web-auth/src/plugin.ts', 'asks about its own operation alone, which is gone when it is off'],
 ])
 

@@ -1,5 +1,5 @@
 import { readClauses } from '@notrecode/kernel/clause-reader'
-import { contribute, contributeEach } from '@notrecode/kernel/contribution'
+import { contribute, contributeEach, Verdict } from '@notrecode/kernel/contribution'
 import { CallerOwner, CurrentInvocation } from '@notrecode/kernel/invocation'
 import { Kernel, KernelHandle, type KernelShape } from '@notrecode/kernel/kernel-service'
 import { raiseNotice } from '@notrecode/kernel/notices'
@@ -54,13 +54,16 @@ import {
   triggersWebhook,
   type WebhookResult,
   type WakeInput,
+  wakeThreadOf,
   wakeMe,
   type Writable,
 } from './contracts.ts'
 import { triggerExposures } from './exposures.ts'
+import { ArmedCalls } from './armed.ts'
+import { ArmingGuard } from './arming.ts'
 import { triggerActivity } from './activity.ts'
 import { catalogEntries as catalogRows } from './exposures.ts'
-import { defaultMaxDepth, makePipeline, triggerParticipant } from './pipeline.ts'
+import { defaultMaxDepth, makePipeline, TriggerIdentity } from './pipeline.ts'
 import { SourceEnd, triggerSource } from './source.ts'
 import { commandSources } from './sources/commands.ts'
 import { eventSource, pluginSource, processSource, runSource, threadSource } from './sources/kernel.ts'
@@ -454,13 +457,27 @@ export const triggersPlugin = (options: TriggersOptions = {}) => {
           )
         })
 
+      /** The trigger an id already names; a store that cannot be read answers none, so the call is judged as a new one. */
+      const storedOf = (id: string | undefined) =>
+        id === undefined
+          ? Effect.succeed(Option.none<Trigger>())
+          : store.get(id).pipe(
+              Effect.map(Option.map(stored => stored.trigger)),
+              Effect.orElseSucceed(() => Option.none<Trigger>()),
+            )
+
       const wakeWithWholeThreads = (input: WakeInput) =>
         Effect.gen(function* () {
           const threadId = input.threadId === undefined ? undefined : yield* wholeThreadId(input.threadId)
           const target = input.on !== 'thread' || input.target === undefined ? undefined : yield* wholeThreadId(input.target)
 
           return { ...(threadId === undefined ? {} : { threadId }), ...(target === undefined ? {} : { target }) }
-        }).pipe(Effect.map(whole => ({ ...input, ...whole })))
+        }).pipe(
+          // The same input when nothing was shortened: the guards then judge it once.
+          Effect.map(whole =>
+            (whole.threadId ?? input.threadId) === input.threadId && (whole.target ?? input.target) === input.target ? input : { ...input, ...whole },
+          ),
+        )
 
       /** A thread as a wake's answer names it: the whole id, and its title when the caller may read it. */
       const threadNamed = (threadId: string) =>
@@ -826,7 +843,11 @@ export const triggersPlugin = (options: TriggersOptions = {}) => {
               })
               .pipe(
                 // It watches as the automation, like its action runs: never with the rights of the server that holds it open.
-                Stream.provideService(CurrentInvocation, { participant: triggerParticipant(trigger), scope: {}, correlationId: `trigger:${trigger.id}` }),
+                Stream.provideService(CurrentInvocation, {
+                  participant: TriggerIdentity.participant(trigger),
+                  scope: {},
+                  correlationId: `trigger:${trigger.id}`,
+                }),
                 Stream.provideService(CallerOwner, false),
                 Stream.runForEach(event =>
                   Effect.suspend(() => {
@@ -1139,6 +1160,36 @@ export const triggersPlugin = (options: TriggersOptions = {}) => {
           run: () => Stream.merge(Stream.fromPubSub(fires), Stream.fromEffect(supervisorLock.withPermit(supervise)).pipe(Stream.drain)),
         }),
         contribute(triggersWebhook).impl({ name: 'verify', run: webhook }),
+        // Arming a command asks what running it asks; a stored trigger that keeps its command was asked for already.
+        contribute(triggersCreate).admit({
+          name: 'armed-calls',
+          guard: input =>
+            ArmingGuard.judge({ calls: ArmedCalls.ofTrigger(input), stored: storedOf(input.id), id: input.id, thread: wakeThreadOf(input.action) }),
+        }),
+        contribute(triggersUpdate).admit({
+          name: 'armed-calls',
+          guard: input =>
+            ArmingGuard.judge({
+              calls: ArmedCalls.ofTrigger(input),
+              stored: storedOf(input.id),
+              id: input.id,
+              thread: input.action === undefined ? null : wakeThreadOf(input.action),
+            }),
+        }),
+        contribute(wakeMe).admit({
+          name: 'armed-calls',
+          guard: input =>
+            Effect.gen(function* () {
+              const verdict = yield* ArmingGuard.judge({ calls: ArmedCalls.ofWake(input), stored: storedOf(undefined), id: undefined, thread: null })
+              // A yes is for the exact call; a short id is replaced before the call runs, so that yes would not hold.
+              // An id that names no one thread is refused before the call runs, with why.
+              const shortened = verdict._tag === 'Ask' && (yield* wakeWithWholeThreads(input).pipe(Effect.orElseSucceed(() => input))) !== input
+
+              return shortened
+                ? Verdict.deny('this wake needs a yes, and a yes is for the exact call: give the whole thread id (threads.list shows it)')
+                : verdict
+            }),
+        }),
         // Before the guards decide: they read the whole id, never the short one.
         contribute(wakeMe).prepare({ name: 'whole-ids', map: wakeWithWholeThreads }),
         contribute(wakeMe).impl({

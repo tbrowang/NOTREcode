@@ -36,12 +36,24 @@ export const defaultMaxDepth = 3
 
 type FireMode = 'live' | 'test' | 'dryRun'
 
-/** The automation participant a trigger acts as: its own identity, on behalf of whoever created it. */
-export const triggerParticipant = (trigger: Trigger): Participant => ({
-  id: `trigger:${trigger.id}`,
-  kind: 'automation',
-  onBehalfOf: trigger.creator ?? { id: trigger.createdBy, kind: trigger.createdBy.startsWith('agent:') ? 'agent' : 'human' },
-})
+type Acting = Pick<Trigger, 'id' | 'creator' | 'createdBy'>
+
+/** Whom a trigger acts as when it fires. */
+export class TriggerIdentity {
+  /** Its own automation identity, on behalf of whoever created it. */
+  static readonly participant = (trigger: Acting): Participant => ({
+    id: `trigger:${trigger.id}`,
+    kind: 'automation',
+    onBehalfOf: trigger.creator ?? { id: trigger.createdBy, kind: trigger.createdBy.startsWith('agent:') ? 'agent' : 'human' },
+  })
+
+  /** The invocation one fire's action runs with: that identity, in the thread its action wakes. */
+  static readonly invocation = (trigger: Acting, fire: { readonly id: string; readonly thread: string | null }): Invocation => ({
+    participant: TriggerIdentity.participant(trigger),
+    scope: fire.thread === null ? {} : { thread: fire.thread },
+    correlationId: `trigger:${trigger.id}:${fire.id}`,
+  })
+}
 
 const AgentRunOutput = Schema.Struct({ runId: Schema.String, started: Schema.Boolean, state: Schema.String, messageId: Schema.optionalKey(Schema.String) })
 const decodeAgentRun = Schema.decodeUnknownEffect(AgentRunOutput)
@@ -431,11 +443,7 @@ export const makePipeline = (options: {
       if (mode === 'dryRun') return yield* settle({ ...base, outcome: 'dryRun', reason: `would fire on ${why}`, dedupKey: null, depth })
 
       const wakeThread = wakeThreadOf(trigger.action)
-      const invocation: Invocation = {
-        participant: triggerParticipant(trigger),
-        scope: wakeThread === null ? {} : { thread: wakeThread },
-        correlationId: `trigger:${trigger.id}:${fireId}`,
-      }
+      const invocation = TriggerIdentity.invocation(trigger, { id: fireId, thread: wakeThread })
       // Guards (budgets) refuse a fire before it spends anything; the refusal is history, not a failure.
       const wake: Writable<Pick<typeof triggersAdmit.input.Type, 'threadId'>> = {}
       if (wakeThread !== null) wake.threadId = wakeThread
@@ -530,11 +538,7 @@ export const makePipeline = (options: {
       const at = yield* Clock.currentTimeMillis
       const id = WallClock.randomId()
       const thread = wakeThreadOf(trigger.action)
-      const invocation: Invocation = {
-        participant: triggerParticipant(trigger),
-        scope: thread === null ? {} : { thread },
-        correlationId: `trigger:${trigger.id}:${id}`,
-      }
+      const invocation = TriggerIdentity.invocation(trigger, { id, thread })
       // Told before it is switched off: a crash in between says it twice, never not at all.
       const untold =
         trigger.fires === 0

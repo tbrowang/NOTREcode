@@ -105,7 +105,7 @@ program.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, Wo
    (file edits run), `full-access` (nothing asks; `full-auto` is its older name). Commands (`shell.run`, `shell.kill`,
    `processes.start/stop/restart`) run unasked only in `full-access`. The installation sets it with
    `notre config set approvals.mode full-access`; the MCP plugin's caller-writes guard and code mode's inner calls follow
-   the same mode.
+   the same mode. A trigger that holds a command asks the same when it is armed ([plugins/triggers](../triggers/README.md#design)).
    A thread can also be set to **only read**, beside its mode: `notre config set approvals.onlyReads true --thread <id>`.
    Every change is then refused before it runs, in every mode and despite remembered approvals, and nobody is asked;
    queries run. `shell.run` runs in the sandbox of item 7 even with `mode: off`, with no network and no writes but to the

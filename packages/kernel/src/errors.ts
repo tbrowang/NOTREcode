@@ -19,6 +19,8 @@ export class ApprovalRequired extends Schema.TaggedError<ApprovalRequired>()('Ap
   reason: Schema.String,
   by: Schema.String,
   hint,
+  /** The operation the approval stands for when it is not the one called: arming a command asks as running it does. */
+  covers: Schema.optionalKey(Schema.String),
 }) {}
 
 export const resolutionErrorKinds = [

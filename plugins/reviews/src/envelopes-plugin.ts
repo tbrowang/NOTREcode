@@ -150,10 +150,13 @@ export const envelopesPlugin = definePlugin({
         if (Option.isNone(operation)) return outside(`${input.operationId} is not a registered operation`)
         const decoded = yield* Effect.option(decodedInput(operation.value, input.input))
         if (Option.isNone(decoded)) return outside(`the input of ${input.operationId} does not decode`)
+        const carried = (operation.value.carries?.(decoded.value) ?? []).map(call => ({ operationId: call.operation, input: call.input }))
         const reasons: Array<string> = []
         // oxlint-disable-next-line effect-antislop/no-sequential-effect-yield-in-loop -- the first envelope that covers the call admits it, once
         for (const envelope of candidates) {
-          const reason = EnvelopeScopes.outside(envelope.scope, { operationId: input.operationId, input: decoded.value })
+          // A call that sets up others is inside only when each of those is: a trigger's command as the command itself.
+          const calls = [{ operationId: input.operationId, input: decoded.value }, ...carried]
+          const reason = calls.map(call => EnvelopeScopes.outside(envelope.scope, call)).find(outsideOf => outsideOf !== undefined)
           if (reason !== undefined) {
             reasons.push(`${envelope.id}: ${reason}`)
             continue

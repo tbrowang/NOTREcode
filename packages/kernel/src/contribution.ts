@@ -16,7 +16,11 @@ export type Phase = 'admit' | 'prepare' | 'around' | 'impl' | 'finalize' | 'obse
 export type Verdict =
   | { readonly _tag: 'Allow' }
   | { readonly _tag: 'Defer' }
-  | { readonly _tag: 'Ask'; readonly reason: string }
+  /**
+   * `covers`: the operation this ask stands for, when the call sets up another one. A yes kept for that operation answers
+   * it; a yes given here is kept for setting that operation up, never for the operation itself.
+   */
+  | { readonly _tag: 'Ask'; readonly reason: string; readonly covers?: string }
   | { readonly _tag: 'Deny'; readonly reason: string }
 
 export const Verdict = {
