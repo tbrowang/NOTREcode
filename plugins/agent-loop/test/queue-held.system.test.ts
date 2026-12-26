@@ -72,24 +72,84 @@ const waitingUntil = (at: number) =>
 const failedTurn = /"state":"failed","reason":"(?:[^"\\]|\\.)*","pendingApproval":null(?:,"pendingWait":null)?/gu
 
 /** The height and width around a control's middle that answer a press: a button can be drawn smaller than a thumb needs. */
-const reachOf = (page: Page, selector: string, clickable: string) =>
+const reachOf = (page: Page, selector: string) =>
   Effect.promise(() =>
-    page.locator(selector).evaluate((node, owner) => {
+    page.locator(selector).evaluate(node => {
       const at = node.getBoundingClientRect()
       const x = at.left + at.width / 2
       const y = at.top + at.height / 2
       const steps = Array.from({ length: 60 }, (_, step) => step - 30)
-      const answers = (left: number, top: number) => (document.elementFromPoint(left, top)?.closest(owner) ?? null) !== null
+      const answers = (left: number, top: number) => node.contains(document.elementFromPoint(left, top))
 
       return { height: steps.filter(step => answers(x, y + step)).length, width: steps.filter(step => answers(x + step, y)).length }
-    }, clickable),
+    }),
   )
+
+const ownPress = 'a, button, input, textarea, select, summary, label, [role="button"], [contenteditable]'
+
+/**
+ * The same for the queue's arrow, which the whole line answers for (`row-fold.ts`): every point of the line counts but the
+ * ones on another button or link in it.
+ */
+const arrowReach = (page: Page) =>
+  Effect.promise(() =>
+    page.locator('[data-part="queue-header"]').evaluate((header, own) => {
+      const line = header.closest('[data-row-fold]')
+      const glyph = header.querySelector('[data-banner-chevron]')
+      if (line === null || glyph === null) return { height: 0, width: 0 }
+      const at = glyph.getBoundingClientRect()
+      const x = at.left + at.width / 2
+      const y = at.top + at.height / 2
+      const steps = Array.from({ length: 60 }, (_, step) => step - 30)
+      const answers = (left: number, top: number) => {
+        const under = document.elementFromPoint(left, top)
+        const taker = under?.closest(own) ?? null
+
+        return under?.closest('[data-row-fold]') === line && (taker === null || taker === header)
+      }
+
+      return { height: steps.filter(step => answers(x, y + step)).length, width: steps.filter(step => answers(x + step, y)).length }
+    }, ownPress),
+  )
+
+/** A point in the line's padding, between the arrow's glyph and the words, that is on neither the glyph nor the fold. */
+const besideArrow = (page: Page) =>
+  Effect.gen(function* () {
+    const point = yield* Effect.promise(() =>
+      page.locator('[data-part="queue-header"]').evaluate(header => {
+        const glyph = header.querySelector('[data-banner-chevron]')?.getBoundingClientRect()
+        const words = header.getBoundingClientRect()
+        const x = ((glyph?.right ?? 0) + words.left) / 2
+        const y = words.top + words.height / 2
+
+        return { x, y, gap: words.left - (glyph?.right ?? 0), onFold: header.contains(document.elementFromPoint(x, y)) }
+      }),
+    )
+    yield* Effect.logInfo(`beside the arrow: ${point.x}, ${point.y}, ${point.gap} px between glyph and words`)
+    assert.isAbove(point.gap, 4, 'there is padding between the arrow and the words')
+    assert.isFalse(point.onFold, 'the tap is in the padding, not on the fold')
+
+    return point
+  })
+
+/** A finger beside the arrow opens the queue, and a second one there folds it. */
+const tapBesideArrow = (page: Page) =>
+  Effect.gen(function* () {
+    const open = yield* besideArrow(page)
+    yield* Effect.promise(() => page.touchscreen.tap(open.x, open.y))
+    yield* seeVisible(page, '[data-part="queue-header"][aria-expanded="true"]')
+    yield* seeVisible(page, '[data-part="queue-paused"]')
+    const fold = yield* besideArrow(page)
+    yield* Effect.promise(() => page.touchscreen.tap(fold.x, fold.y))
+    yield* seeVisible(page, '[data-part="queue-header"][aria-expanded="false"]')
+    yield* seeGone(page, '[data-part="queue-paused"]')
+  })
 
 /** Send now and the arrow beside it each answer a thumb: 44 px, one less for where a pixel falls. */
 const thumbReaches = (page: Page) =>
   Effect.gen(function* () {
-    const send = yield* reachOf(page, '[data-queue-action="send-paused"]', '[data-queue-action="send-paused"]')
-    const arrow = yield* reachOf(page, '[data-part="queue-header"] [aria-hidden="true"]', '[data-part="queue-header"]')
+    const send = yield* reachOf(page, '[data-queue-action="send-paused"]')
+    const arrow = yield* arrowReach(page)
     yield* Effect.logInfo(`reach: Send now ${send.width} x ${send.height}, arrow ${arrow.width} x ${arrow.height}`)
     assert.isAtLeast(send.height, 43, 'a thumb reaches Send now')
     assert.isAtLeast(send.width, 43, 'a thumb reaches Send now across')
@@ -203,6 +263,7 @@ describe('web: the queue says why it waits after a failed turn', () => {
             yield* paths.shoot(page, `queue-held/${viewport.name}-01-limit-open.png`)
             yield* Effect.promise(() => header.click())
             yield* seeGone(page, '[data-part="queue-paused"]')
+            if (viewport.touch === true) yield* tapBesideArrow(page)
 
             const tonight = new Date(WallClock.currentTimeMillis())
             tonight.setHours(23, 40, 0, 0)
