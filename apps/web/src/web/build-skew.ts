@@ -1,5 +1,6 @@
 import { saveBeforeReload } from '@notrecode/web-plugin/reload-save'
 import { Effect, Queue, Stream } from 'effect'
+import { pageBuild } from './view-tables.ts'
 
 /**
  * A page that outlives its build. `notre serve` restarted on a new build serves new content-hashed chunks and none of the
@@ -14,7 +15,7 @@ import { Effect, Queue, Stream } from 'effect'
  */
 
 /** The build this page was served with; a page from a dev server has none and never swaps. */
-const ownBuild = document.querySelector('meta[name="notrecode-build"]')?.getAttribute('content') ?? undefined
+const ownBuild = pageBuild()
 
 /**
  * The manifest the server answers now, as text; `undefined` when it answers none (a dev server, a dropped connection).
