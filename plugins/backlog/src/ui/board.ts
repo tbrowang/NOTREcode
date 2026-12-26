@@ -1991,12 +1991,7 @@ const keyHandler =
 
 /** Whether Escape has something to close: a menu, a popover, the composer, the peek or a pick. */
 const escapable = (model: BacklogModel) =>
-  model.menu !== null ||
-  model.confirming !== null ||
-  model.selected !== '' ||
-  model.picked.length > 0 ||
-  model.display ||
-  model.overflow
+  model.menu !== null || model.confirming !== null || model.selected !== '' || model.picked.length > 0 || model.display || model.overflow
 
 const cardLabel = (item: Item) =>
   `b:${item.id} ${item.title}, ${item.status}${item.attention === 'none' ? '' : `, needs ${item.attention}`}. j and k move between items, x picks, s sets the status.`
@@ -2399,50 +2394,48 @@ const composer = ({ h, model }: Board) => {
   const text = model.dump
   const target = destination(model)
   const landing = target === '' ? (model.columns[0]?.id ?? '') : target
-  return h.div
-    .attr('id', 'backlog-capture')
-    .children(
-      lentComposer(h, {
-        id: 'backlog-dump',
-        placeholder: model.view.layout === 'feed' ? 'Capture an item, or paste a list' : 'Title, then a description',
-        value: text,
-        drafted: value => BacklogMessage.DumpDrafted({ value }),
-        send: BacklogMessage.Dumped(),
-        escape: BacklogMessage.CaptureClosed(),
-        above:
-          text.trim() === ''
-            ? []
-            : [
-                h.div
-                  .attr('id', 'backlog-parsed')
-                  .class(styles.parsed)
-                  .children(...parsedChips(h, text)),
-              ],
-        bar: [
-          ...(model.refused.length === 0
-            ? []
-            : [
-                Button(h, { props: { type: 'button' }, onPress: BacklogMessage.RestoreDraft() })
-                  .attr('id', 'backlog-restore')
-                  .class(buttonClasses.secondarySm)
-                  .children('Switch draft'),
-              ]),
-          h.span.class(styles.chip).children(statusGlyph(h, model, landing), columnName(model, landing)),
-          h.span
-            .class(styles.hints)
-            .children(
-              h.span.class(styles.kbd).children('↵'),
-              'add',
-              h.span.class(styles.kbd).children('⇧↵'),
-              'new line ·',
-              h.span.class(styles.tokenKind).children('bug:'),
-              h.span.class(styles.tokenPriority).children('!1'),
-              h.span.class(styles.tokenTag).children('#tag'),
-              h.span.class(styles.tokenRef).children('@'),
-            ),
-        ],
-      }),
-    )
+  return h.div.attr('id', 'backlog-capture').children(
+    lentComposer(h, {
+      id: 'backlog-dump',
+      placeholder: model.view.layout === 'feed' ? 'Capture an item, or paste a list' : 'Title, then a description',
+      value: text,
+      drafted: value => BacklogMessage.DumpDrafted({ value }),
+      send: BacklogMessage.Dumped(),
+      escape: BacklogMessage.CaptureClosed(),
+      above:
+        text.trim() === ''
+          ? []
+          : [
+              h.div
+                .attr('id', 'backlog-parsed')
+                .class(styles.parsed)
+                .children(...parsedChips(h, text)),
+            ],
+      bar: [
+        ...(model.refused.length === 0
+          ? []
+          : [
+              Button(h, { props: { type: 'button' }, onPress: BacklogMessage.RestoreDraft() })
+                .attr('id', 'backlog-restore')
+                .class(buttonClasses.secondarySm)
+                .children('Switch draft'),
+            ]),
+        h.span.class(styles.chip).children(statusGlyph(h, model, landing), columnName(model, landing)),
+        h.span
+          .class(styles.hints)
+          .children(
+            h.span.class(styles.kbd).children('↵'),
+            'add',
+            h.span.class(styles.kbd).children('⇧↵'),
+            'new line ·',
+            h.span.class(styles.tokenKind).children('bug:'),
+            h.span.class(styles.tokenPriority).children('!1'),
+            h.span.class(styles.tokenTag).children('#tag'),
+            h.span.class(styles.tokenRef).children('@'),
+          ),
+      ],
+    }),
+  )
 }
 
 /** The feed: one entry per item, oldest first under one heading per day, the composer docked under the newest. */
@@ -3244,25 +3237,37 @@ export const LayoutKeys = Mount.makeStream('BacklogLayoutKeys', { args: {} }, (e
         const options = { signal: controller.signal }
         const clear = () => Queue.offerUnsafe(queue, BacklogMessage.LayoutHints({ held: false }))
         owner.defaultView?.addEventListener('blur', clear, options)
-        owner.addEventListener('focusout', event => {
-          if (!(event.relatedTarget instanceof Node && element.contains(event.relatedTarget))) clear()
-        }, options)
-        owner.addEventListener('keyup', event => {
-          if (event.key === 'Meta' || event.key === 'Control') clear()
-        }, options)
-        owner.addEventListener('keydown', event => {
-          if (event.defaultPrevented || event.altKey || event.shiftKey || event.metaKey === event.ctrlKey) return
-          if (!(event.target instanceof Element)) return
-          const inside = element.contains(event.target)
-          const tab = event.target.closest('[role="tab"][aria-selected="true"]')
-          if (!inside && !owner.getElementById(tab?.getAttribute('aria-controls') ?? '')?.contains(element)) return
-          if (event.key === 'Meta' || event.key === 'Control') Queue.offerUnsafe(queue, BacklogMessage.LayoutHints({ held: true }))
-          if (inside) return
-          const layout = BoardViews.layouts[Number(event.key) - 1]
-          if (layout === undefined) return
-          event.preventDefault()
-          Queue.offerUnsafe(queue, BacklogMessage.LayoutPicked({ layout }))
-        }, options)
+        owner.addEventListener(
+          'focusout',
+          event => {
+            if (!(event.relatedTarget instanceof Node && element.contains(event.relatedTarget))) clear()
+          },
+          options,
+        )
+        owner.addEventListener(
+          'keyup',
+          event => {
+            if (event.key === 'Meta' || event.key === 'Control') clear()
+          },
+          options,
+        )
+        owner.addEventListener(
+          'keydown',
+          event => {
+            if (event.defaultPrevented || event.altKey || event.shiftKey || event.metaKey === event.ctrlKey) return
+            if (!(event.target instanceof Element)) return
+            const inside = element.contains(event.target)
+            const tab = event.target.closest('[role="tab"][aria-selected="true"]')
+            if (!inside && !owner.getElementById(tab?.getAttribute('aria-controls') ?? '')?.contains(element)) return
+            if (event.key === 'Meta' || event.key === 'Control') Queue.offerUnsafe(queue, BacklogMessage.LayoutHints({ held: true }))
+            if (inside) return
+            const layout = BoardViews.layouts[Number(event.key) - 1]
+            if (layout === undefined) return
+            event.preventDefault()
+            Queue.offerUnsafe(queue, BacklogMessage.LayoutPicked({ layout }))
+          },
+          options,
+        )
         return controller
       }),
       controller => Effect.sync(() => controller.abort()),
@@ -3323,7 +3328,10 @@ const board = (context: Board) => {
             ),
       h.div.key('page-slot').children(...(model.open === 'page' ? [sheet(context)] : [])),
       // Anchor the floating bar to the dock's top edge as the draft grows.
-      h.div.key('picks-slot').class(styles.relativeSlot).children(...(model.picked.length > 0 || model.menu !== null ? [pickBar(context)] : [])),
+      h.div
+        .key('picks-slot')
+        .class(styles.relativeSlot)
+        .children(...(model.picked.length > 0 || model.menu !== null ? [pickBar(context)] : [])),
       ...(model.available === 'on' ? [h.div.key('capture-slot').class(styles.composerDock).children(composer(context))] : []),
     )
 }
@@ -3518,7 +3526,9 @@ export const BacklogNoDeps = BacklogDef.make({
       const [first, ...rest] = $.model.refused
       return first === undefined
         ? $
-        : $.evolve({ dump: first, refused: $.model.dump === '' ? rest : [...rest, $.model.dump] }).run(HtmlCommand.focus(ComposerField, () => BacklogMessage.Focused()))
+        : $.evolve({ dump: first, refused: $.model.dump === '' ? rest : [...rest, $.model.dump] }).run(
+            HtmlCommand.focus(ComposerField, () => BacklogMessage.Focused()),
+          )
     },
     Dumped: $ =>
       $.model.busy || $.model.dump.trim() === ''

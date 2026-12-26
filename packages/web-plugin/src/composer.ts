@@ -51,7 +51,9 @@ const Editor = Html.customElement({
  * The `@` and `/` completion of the form next to its host. The host names its list (`data-menu-id`, unique on the page)
  * and the thread its rows are relative to (`data-thread`, `''` outside a thread: commands that need one are left out).
  */
-const Completion = Mount.makeStream('PluginComposerCompletion', { args: { editor: Schema.optionalKey(Schema.String) } }, (element: Element) => (loan === null ? Stream.never : loan.complete(element)))
+const Completion = Mount.makeStream('PluginComposerCompletion', { args: { editor: Schema.optionalKey(Schema.String) } }, (element: Element) =>
+  loan === null ? Stream.never : loan.complete(element),
+)
 
 /**
  * The field's own look, shared by the page's composer and every lent one: the placeholder of an empty draft, drawn where

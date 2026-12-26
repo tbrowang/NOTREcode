@@ -64,11 +64,13 @@ const detail: ItemDetail = {
 
 /** The sheet, opened on the item the board holds: the board's own click, then the detail the operation answers with. */
 const sheet = Effect.gen(function* () {
-  const scene = yield* HtmlScene.make(BacklogNoDeps, {}).pipe(Effect.map(s => s.expectMount(LayoutKeys({})))).pipe(Effect.map(s => s.resolve(boardUrl.reading, boardUrl.defaults)))
+  const scene = yield* HtmlScene.make(BacklogNoDeps, {})
+    .pipe(Effect.map(s => s.expectMount(LayoutKeys({}))))
+    .pipe(Effect.map(s => s.resolve(boardUrl.reading, boardUrl.defaults)))
 
   return scene
     .subscription('board:0', BacklogMessage.Loaded({ columns: [todo, done], items: [shown] }))
-        .expectMount(PluginComposer.Completion({ editor: 'backlog-dump' }))
+    .expectMount(PluginComposer.Completion({ editor: 'backlog-dump' }))
     .click(Locator.attr('id', 'backlog-card-k3f9'))
     .resolve(LoadItem, BacklogMessage.LoadedDetail({ detail }))
     .expectMount(PluginComposer.Completion({}))

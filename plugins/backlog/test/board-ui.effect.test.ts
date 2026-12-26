@@ -143,8 +143,9 @@ describe('the backlog board on Effect UI', () => {
     Effect.gen(function* () {
       const found = boardOf('backlog-populated')
       const s = yield* boardScene
-      s.subscription('board:0', BacklogMessage.Loaded({ columns: [...found.columns], items: [...found.items], item: 'k3f9' }))
-        .expectMount(PluginComposer.Completion({ editor: 'backlog-dump' }))
+      s.subscription('board:0', BacklogMessage.Loaded({ columns: [...found.columns], items: [...found.items], item: 'k3f9' })).expectMount(
+        PluginComposer.Completion({ editor: 'backlog-dump' }),
+      )
       s.expect(cardAt('k3f9')).toHaveAttribute('data-selected', 'true')
       const shown = found.items.find(each => each.id === 'k3f9')
       assert.isDefined(shown)
@@ -292,7 +293,8 @@ describe('the backlog board on Effect UI', () => {
       const held = item({ id: 'x2ct', title: 'Fix login', status: 'todo' })
       const s = yield* boardScene
       s.subscription('board:0', loaded({ columns: [todo, doing], items: [held] }))
-        .expectMount(PluginComposer.Completion({ editor: 'backlog-dump' })).keydown(cardAt('x2ct'), 'ArrowRight', { shift: true })
+        .expectMount(PluginComposer.Completion({ editor: 'backlog-dump' }))
+        .keydown(cardAt('x2ct'), 'ArrowRight', { shift: true })
       s.expectExact(MoveItem.make({ id: 'x2ct', status: 'doing', acceptReview: false }))
       assert.notInclude([...s.subscriptions], 'board:0', 'an answer from before the move would put the card back')
       s.resolve(MoveItem, BacklogMessage.Failed({ message: 'the item changed meanwhile' }))
@@ -306,8 +308,7 @@ describe('the backlog board on Effect UI', () => {
     Effect.gen(function* () {
       const held = item({ id: 'x2ct', title: 'Fix login', status: 'doing', attention: 'review' })
       const s = yield* boardScene
-      s.subscription('board:0', loaded({ columns: [todo, doing, done], items: [held] }))
-        .expectMount(PluginComposer.Completion({ editor: 'backlog-dump' }))
+      s.subscription('board:0', loaded({ columns: [todo, doing, done], items: [held] })).expectMount(PluginComposer.Completion({ editor: 'backlog-dump' }))
       s.fire(Locator.attr('id', 'backlog-card-x2ct'), 'dragstart')
         .drop(Locator.attr('id', 'backlog-column-done'), { data: { 'application/x-notrecode-backlog': 'x2ct' } })
         .expectExact(AskAccept.make({ id: 'x2ct', title: 'Fix login' }))
@@ -325,8 +326,9 @@ describe('the backlog board on Effect UI', () => {
       const hidden = item({ id: 'h4', title: 'Hidden', status: 'todo' })
       const elsewhere = item({ id: 'e5', title: 'Elsewhere', status: 'doing' })
       const s = yield* boardScene
-      s.subscription('board:0', loaded({ columns: [todo, doing], items: [first, hidden, third, elsewhere] }))
-        .expectMount(PluginComposer.Completion({ editor: 'backlog-dump' }))
+      s.subscription('board:0', loaded({ columns: [todo, doing], items: [first, hidden, third, elsewhere] })).expectMount(
+        PluginComposer.Completion({ editor: 'backlog-dump' }),
+      )
       // Every card drawn: ↓ asks for the next card's own ref, and sends no move.
       s.keydown(cardAt('a1'), 'ArrowDown').check(scene => assert.deepStrictEqual(refsAsked(scene), ['BacklogCard-h4']))
       s.resolve(HtmlCommand.Focus, { found: true }).expectNone()
@@ -532,10 +534,8 @@ describe('the backlog board on Effect UI', () => {
       const shown = item({ id: 'x2ct', title: 'Fix login', status: 'todo' })
       const first = yield* boardScene
       const second = yield* boardScene
-      first.subscription('board:0', loaded({ items: [shown] }))
-        .expectMount(PluginComposer.Completion({ editor: 'backlog-dump' }))
-      second.subscription('board:0', loaded({ items: [shown] }))
-        .expectMount(PluginComposer.Completion({ editor: 'backlog-dump' }))
+      first.subscription('board:0', loaded({ items: [shown] })).expectMount(PluginComposer.Completion({ editor: 'backlog-dump' }))
+      second.subscription('board:0', loaded({ items: [shown] })).expectMount(PluginComposer.Completion({ editor: 'backlog-dump' }))
       first
         .click(Locator.attr('id', 'backlog-card-x2ct'))
         .resolve(LoadItem, BacklogMessage.LoadedDetail({ detail: detail(shown) }))
@@ -975,9 +975,11 @@ describe('the board as Linear draws it, and the feed as dshfiles does', () => {
     Effect.gen(function* () {
       const first = yield* boardScene
       const second = yield* boardScene
-      first.subscription('board:0', loaded({ columns: [todo, doing, done], items: [parent, ...children] }))
+      first
+        .subscription('board:0', loaded({ columns: [todo, doing, done], items: [parent, ...children] }))
         .expectMount(PluginComposer.Completion({ editor: 'backlog-dump' }))
-      second.subscription('board:0', loaded({ columns: [todo, doing, done], items: [parent, ...children] }))
+      second
+        .subscription('board:0', loaded({ columns: [todo, doing, done], items: [parent, ...children] }))
         .expectMount(PluginComposer.Completion({ editor: 'backlog-dump' }))
       first.click(Locator.attr('id', 'backlog-fold-done')).expect(cardAt('c1')).toBeAbsent()
       second.expect(Locator.attr('id', 'backlog-fold-done')).toHaveAttribute('aria-expanded', 'true').expect(cardAt('c1')).toExist()
