@@ -1,19 +1,25 @@
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, FileSystem, Path, Schema } from 'effect'
-import { type ClaudeAllowRecord, ClaudeProfileSettings } from '../src/claude-settings.ts'
+import { type ClaudeAllowRecord, ClaudeProfileSettings, type ClaudeProfileWanted } from '../src/claude-settings.ts'
 
 /**
- * The models an installation allows, written into the account's Claude profile before a turn: its `availableModels` (and
- * `enforceAvailableModels`) in that profile's `settings.json`. Claude Code applies the list to its own `/model` picker and
- * refuses a `/fast` toggle that would switch the session onto a model outside it, which is what stops fast mode from
- * moving a thread off the model it asked for (checked on claude 2.1.354: a profile whose settings name
- * `claude-opus-5-6` and `claude-haiku-5-5` answers `initialize` with `default`, `opus` and `haiku` only).
+ * What an installation wants in the account's Claude profile before a turn: its `availableModels` (with
+ * `enforceAvailableModels`) and `fastMode: false` in that profile's `settings.json`. Claude Code applies the list to its
+ * own `/model` picker and refuses a `/fast` toggle that would switch the session onto a model outside it, and it refuses
+ * fast mode itself while `fastMode` is false — which is what stops fast mode from moving a thread off the model it asked
+ * for, and from being paid for at all (checked on claude 2.1.354: a profile whose settings name `claude-opus-5-6` and
+ * `claude-haiku-5-5` answers `initialize` with `default`, `opus` and `haiku` only).
  *
- * The file is the person's, in a profile NOTEcode owns: only those two keys are ours, and every other key is written back
- * as it was read.
+ * The file is the person's, in a profile NOTEcode owns: only the keys we wrote are ours, decided key by key — one key a
+ * person changed never costs us the others — and every other key is written back as it was read.
  */
 const allowed = ['claude-opus-5-6', 'claude-haiku-5-5']
+
+/** What this installation wants by default: the list, and fast mode off. */
+const listOnly: ClaudeProfileWanted = { models: allowed, fastMode: false }
+/** The same profile with fast mode allowed, and no list: nothing of ours is wanted any more. */
+const nothingWanted: ClaudeProfileWanted = { models: [], fastMode: true }
 
 const Settings = Schema.Record(Schema.String, Schema.Json)
 const decode = Schema.decodeUnknownSync(Schema.fromJsonString(Settings))
@@ -27,180 +33,298 @@ describe('a Claude profile’s available models', () => {
       return { fs, profile }
     })
 
-    const write = (profile: string, models: ReadonlyArray<string>, record: ClaudeAllowRecord | null | undefined = null) =>
-      ClaudeProfileSettings.write(profile, models, record).pipe(Effect.provide(NodeServices.layer))
+    const write = (profile: string, wanted: ClaudeProfileWanted, record: ClaudeAllowRecord | null | undefined = null) =>
+      ClaudeProfileSettings.write(profile, wanted, record).pipe(Effect.provide(NodeServices.layer))
 
     const read = (fs: FileSystem.FileSystem, path: Path.Path, profile: string) => Effect.map(fs.readFileString(path.join(profile, 'settings.json')), decode)
 
-    it.effect('writes the allow-list into a profile that has no settings yet', () =>
+    it.effect('writes the allow-list and fast mode off into a profile that has no settings yet', () =>
       Effect.gen(function* () {
         const { fs, profile } = yield* scratch
         const path = yield* Path.Path
-        yield* write(profile, allowed)
-        assert.deepStrictEqual(yield* read(fs, path, profile), { availableModels: allowed, enforceAvailableModels: true })
+        yield* write(profile, listOnly)
+        assert.deepStrictEqual(yield* read(fs, path, profile), { availableModels: allowed, enforceAvailableModels: true, fastMode: false })
       }),
     )
 
-    it.effect('keeps every other key of the person’s settings, and rewrites the two it owns', () =>
+    /**
+     * Fast mode is off in every profile this installation manages, with or without a list: the setting alone must reach a
+     * profile whose models nobody restricted.
+     */
+    it.effect('fast mode off is written on its own, with no list beside it', () =>
+      Effect.gen(function* () {
+        const { fs, profile } = yield* scratch
+        const path = yield* Path.Path
+        yield* write(profile, { models: [], fastMode: false })
+        assert.deepStrictEqual(yield* read(fs, path, profile), { fastMode: false })
+      }),
+    )
+
+    it.effect('keeps every other key of the person’s settings, and rewrites the ones it owns', () =>
       Effect.gen(function* () {
         const { fs, profile } = yield* scratch
         const path = yield* Path.Path
         const file = path.join(profile, 'settings.json')
         yield* fs.writeFileString(
           file,
-          `${JSON.stringify({ availableModels: ['claude-opus-4-8', 'claude-sonnet-5-6'], model: 'claude-sonnet-5-6', permissions: { allow: ['Bash'] } })}\n`,
+          `${JSON.stringify({ availableModels: ['claude-opus-4-8', 'claude-sonnet-5-6'], fastMode: true, model: 'claude-sonnet-5-6', permissions: { allow: ['Bash'] } })}\n`,
         )
-        yield* write(profile, allowed)
+        yield* write(profile, listOnly)
         assert.deepStrictEqual(yield* read(fs, path, profile), {
           availableModels: allowed,
           enforceAvailableModels: true,
+          fastMode: false,
           model: 'claude-sonnet-5-6',
           permissions: { allow: ['Bash'] },
         })
       }),
     )
 
-    it.effect('a file that already says it is left untouched, and an empty list claims nothing', () =>
+    it.effect('a file that already says it is left untouched, and an empty want claims nothing', () =>
       Effect.gen(function* () {
         const { fs, profile } = yield* scratch
         const path = yield* Path.Path
         const file = path.join(profile, 'settings.json')
-        yield* write(profile, allowed)
+        yield* write(profile, listOnly)
         const written = yield* fs.readFileString(file)
-        // The same list again writes nothing: the bytes, and so the file's mtime, stay as they were.
-        yield* write(profile, allowed)
-        assert.strictEqual(yield* fs.readFileString(file), written, 'a second write of the same list changes nothing')
-        // Nobody said what to allow: no file is written at all.
+        // The same want again writes nothing: the bytes, and so the file's mtime, stay as they were.
+        yield* write(profile, listOnly)
+        assert.strictEqual(yield* fs.readFileString(file), written, 'a second write of the same settings changes nothing')
+        // Nothing of ours is wanted: no file is written at all.
         const other = yield* fs.makeTempDirectoryScoped({ prefix: 'notrecode-claude-settings-' })
-        yield* write(other, [])
-        assert.isFalse(yield* fs.exists(path.join(other, 'settings.json')), 'an empty list writes no settings')
+        yield* write(other, nothingWanted)
+        assert.isFalse(yield* fs.exists(path.join(other, 'settings.json')), 'nothing wanted writes no settings')
+      }),
+    )
+
+    /** Allowing fast mode while the list stays gives back that one key, and never touches the list. */
+    it.effect('allowing fast mode while the list stays gives back that key alone', () =>
+      Effect.gen(function* () {
+        const { fs, profile } = yield* scratch
+        const path = yield* Path.Path
+        const file = path.join(profile, 'settings.json')
+        const theirs = { fastMode: true, model: 'claude-sonnet-9' }
+        yield* fs.writeFileString(file, `${JSON.stringify(theirs)}\n`)
+        const wrote = yield* write(profile, listOnly)
+        assert.deepStrictEqual(yield* read(fs, path, profile), {
+          availableModels: allowed,
+          enforceAvailableModels: true,
+          fastMode: false,
+          model: 'claude-sonnet-9',
+        })
+        const allowedNow = yield* write(profile, { models: allowed, fastMode: true }, wrote.record)
+        assert.deepStrictEqual(
+          yield* read(fs, path, profile),
+          { availableModels: allowed, enforceAvailableModels: true, fastMode: true, model: 'claude-sonnet-9' },
+          'the list stays and their own fast mode is back: nothing else moves',
+        )
+        assert.deepStrictEqual(allowedNow.record?.wrote, { availableModels: allowed, enforceAvailableModels: true }, 'and the record stops claiming that key')
       }),
     )
 
     /**
-     * Taking the list away is the half that needs the record: what the two keys held before our first write, kept in the
-     * plugin's own store. A profile we never wrote, or one a person edited since, is theirs and stays as it is.
+     * What a record we cannot read means, key by key: a profile whose `settings.json` already holds our allow-list is not
+     * proof that we wrote it. Neither an older record shape (which decodes as none) nor no record turns it into a value we
+     * may call the person's — calling it theirs would put our own list back later and say nothing.
      */
-    it.effect('a person’s own list survives a start with the list unset', () =>
+    it.effect('a record we cannot read leaves our own list in the file, named as left, never as theirs', () =>
+      Effect.gen(function* () {
+        const { fs, profile } = yield* scratch
+        const path = yield* Path.Path
+        const file = path.join(profile, 'settings.json')
+        const older = JSON.stringify({ wrote: { models: allowed, enforced: true }, before: { kind: 'known', models: { present: false } } })
+        assert.isNull(ClaudeProfileSettings.recordFromStore(older), 'an older record shape names no record at all')
+        const theirs = { availableModels: allowed, enforceAvailableModels: true, model: 'claude-sonnet-9' }
+        yield* fs.writeFileString(file, `${JSON.stringify(theirs)}\n`)
+        const wrote = yield* write(profile, listOnly)
+        assert.deepStrictEqual(yield* read(fs, path, profile), { ...theirs, fastMode: false }, 'fast mode off lands beside the list')
+        const removed = yield* write(profile, nothingWanted, wrote.record)
+        assert.deepStrictEqual(yield* read(fs, path, profile), theirs, 'the list stays exactly as it was')
+        assert.deepStrictEqual(
+          [...removed.leftInPlace].sort(),
+          ['availableModels', 'enforceAvailableModels'],
+          'and the pass names both keys as left, so nothing calls them restored',
+        )
+        assert.isNull(removed.record)
+      }),
+    )
+
+    /** One key a person changed is theirs again; it must not drag the others out of our hands with it. */
+    it.effect('a fastMode turned on in the file is turned off again, and the list stays ours', () =>
+      Effect.gen(function* () {
+        const { fs, profile } = yield* scratch
+        const path = yield* Path.Path
+        const file = path.join(profile, 'settings.json')
+        const wrote = yield* write(profile, listOnly)
+        const turnedOn = { ...(yield* read(fs, path, profile)), fastMode: true }
+        yield* fs.writeFileString(file, `${JSON.stringify(turnedOn)}\n`)
+        const again = yield* write(profile, listOnly, wrote.record)
+        assert.deepStrictEqual(yield* read(fs, path, profile), { ...turnedOn, fastMode: false }, 'fast mode off is written again')
+        yield* write(profile, nothingWanted, again.record)
+        assert.deepStrictEqual(yield* read(fs, path, profile), { fastMode: true }, 'emptying the list still takes our list away, and their fast mode stays')
+      }),
+    )
+
+    it.effect('a person’s own fast mode comes back when theirs was on before us', () =>
+      Effect.gen(function* () {
+        const { fs, profile } = yield* scratch
+        const path = yield* Path.Path
+        const file = path.join(profile, 'settings.json')
+        const theirs = { fastMode: true, model: 'claude-sonnet-9' }
+        yield* fs.writeFileString(file, `${JSON.stringify(theirs)}\n`)
+        const wrote = yield* write(profile, { models: [], fastMode: false })
+        assert.deepStrictEqual(yield* read(fs, path, profile), { fastMode: false, model: 'claude-sonnet-9' })
+        yield* write(profile, nothingWanted, wrote.record)
+        assert.deepStrictEqual(yield* read(fs, path, profile), theirs, 'their own value is back')
+      }),
+    )
+
+    /**
+     * Taking our keys away is the half that needs the record: what they held before our first write, kept in the plugin's
+     * own store. A profile we never wrote, or one a person edited since, is theirs and stays as it is.
+     */
+    it.effect('a person’s own list survives a start with nothing wanted', () =>
       Effect.gen(function* () {
         const { fs, profile } = yield* scratch
         const path = yield* Path.Path
         const file = path.join(profile, 'settings.json')
         const theirs = { availableModels: ['claude-sonnet-9'], enforceAvailableModels: false, model: 'claude-sonnet-9' }
         yield* fs.writeFileString(file, `${JSON.stringify(theirs)}\n`)
-        const outcome = yield* write(profile, [])
+        const outcome = yield* write(profile, nothingWanted)
         assert.deepStrictEqual(yield* read(fs, path, profile), theirs, 'a profile we never recorded is not touched')
         assert.isUndefined(outcome.record, 'and the store is left alone: no record is invented for it')
       }),
     )
 
-    it.effect('what the keys held before our write comes back when the list is unset', () =>
+    it.effect('what the keys held before our write comes back when nothing is wanted', () =>
       Effect.gen(function* () {
         const { fs, profile } = yield* scratch
         const path = yield* Path.Path
         const file = path.join(profile, 'settings.json')
-        const theirs = { availableModels: ['claude-sonnet-9'], enforceAvailableModels: false, model: 'claude-sonnet-9' }
+        const theirs = { availableModels: ['claude-sonnet-9'], enforceAvailableModels: false, fastMode: true, model: 'claude-sonnet-9' }
         yield* fs.writeFileString(file, `${JSON.stringify(theirs)}\n`)
-        const wrote = yield* write(profile, allowed)
-        assert.deepStrictEqual(yield* read(fs, path, profile), { ...theirs, availableModels: allowed, enforceAvailableModels: true })
-        const removed = yield* write(profile, [], wrote.record)
-        assert.deepStrictEqual(yield* read(fs, path, profile), theirs, 'the person’s own values and setting come back')
+        const wrote = yield* write(profile, listOnly)
+        assert.deepStrictEqual(yield* read(fs, path, profile), { ...theirs, availableModels: allowed, enforceAvailableModels: true, fastMode: false })
+        const removed = yield* write(profile, nothingWanted, wrote.record)
+        assert.deepStrictEqual(yield* read(fs, path, profile), theirs, 'the person’s own values and settings come back')
         assert.isNull(removed.record, 'the record goes with them')
       }),
     )
 
-    it.effect('two writes of the list then unset still restores the first values', () =>
+    it.effect('two writes then nothing wanted still restores the first values', () =>
       Effect.gen(function* () {
         const { fs, profile } = yield* scratch
         const path = yield* Path.Path
         const file = path.join(profile, 'settings.json')
         const theirs = { availableModels: ['claude-sonnet-9'], enforceAvailableModels: false }
         yield* fs.writeFileString(file, `${JSON.stringify(theirs)}\n`)
-        const first = yield* write(profile, allowed)
-        const second = yield* write(profile, ['claude-opus-5-6'], first.record)
-        assert.deepStrictEqual(yield* read(fs, path, profile), { availableModels: ['claude-opus-5-6'], enforceAvailableModels: true })
+        const first = yield* write(profile, listOnly)
+        const second = yield* write(profile, { models: ['claude-opus-5-6'], fastMode: false }, first.record)
+        assert.deepStrictEqual(yield* read(fs, path, profile), { availableModels: ['claude-opus-5-6'], enforceAvailableModels: true, fastMode: false })
         assert.deepStrictEqual(
           second.record?.before,
-          { kind: 'known', models: { present: true, value: ['claude-sonnet-9'] }, enforced: { present: true, value: false } },
+          {
+            availableModels: { kind: 'held', present: true, value: ['claude-sonnet-9'] },
+            enforceAvailableModels: { kind: 'held', present: true, value: false },
+            fastMode: { kind: 'held', present: false },
+          },
           'our own values never become the earlier ones',
         )
-        yield* write(profile, [], second.record)
+        yield* write(profile, nothingWanted, second.record)
         assert.deepStrictEqual(yield* read(fs, path, profile), theirs)
       }),
     )
 
-    it.effect('a list a person edited after our write stays, and the record goes', () =>
+    it.effect('a key a person edits stays theirs, and one that still holds our value is taken away', () =>
       Effect.gen(function* () {
         const { fs, profile } = yield* scratch
         const path = yield* Path.Path
         const file = path.join(profile, 'settings.json')
-        const wrote = yield* write(profile, allowed)
+        const wrote = yield* write(profile, listOnly)
         const theirs = { availableModels: ['claude-sonnet-9'], enforceAvailableModels: true }
         yield* fs.writeFileString(file, `${JSON.stringify(theirs)}\n`)
-        const outcome = yield* write(profile, [], wrote.record)
-        assert.deepStrictEqual(yield* read(fs, path, profile), theirs, 'their edit stands')
+        const outcome = yield* write(profile, nothingWanted, wrote.record)
+        assert.deepStrictEqual(
+          yield* read(fs, path, profile),
+          { availableModels: ['claude-sonnet-9'] },
+          'their list stands, and the key that still says what we wrote goes back to holding nothing',
+        )
         assert.isNull(outcome.record, 'and we stop claiming the file')
       }),
     )
 
     /**
-     * A profile whose two keys already say what we want is not proof that we wrote them: `accounts.add` can adopt a
-     * profile directory we never made. Such a profile is recorded as unknown, and on removal its keys stay — removing a
-     * limit too long is safer than deleting a person's own value — with one line saying how to lift it by hand.
+     * A profile whose keys already say what we want is not proof that we wrote them: `accounts.add` can adopt a profile
+     * directory we never made. Such a profile is recorded as unknown, and on removal its keys stay — removing a limit too
+     * long is safer than deleting a person's own value — with one line saying how to lift it by hand.
      */
-    it.effect('an adopted profile is recorded as unknown, and its keys stay when the list is unset', () =>
+    it.effect('an adopted profile is recorded as unknown, and its keys stay when nothing is wanted', () =>
       Effect.gen(function* () {
         const { fs, profile } = yield* scratch
         const path = yield* Path.Path
         const file = path.join(profile, 'settings.json')
-        const theirs = { availableModels: allowed, enforceAvailableModels: true, model: 'claude-sonnet-9' }
+        const theirs = { availableModels: allowed, enforceAvailableModels: true, fastMode: false, model: 'claude-sonnet-9' }
         yield* fs.writeFileString(file, `${JSON.stringify(theirs)}\n`)
-        const adopted = yield* write(profile, allowed)
-        assert.deepStrictEqual(adopted.record?.before, { kind: 'unknown' })
-        const removed = yield* write(profile, [], adopted.record)
+        const adopted = yield* write(profile, listOnly)
+        assert.deepStrictEqual(adopted.record?.before, {
+          availableModels: { kind: 'unknown' },
+          enforceAvailableModels: { kind: 'unknown' },
+          fastMode: { kind: 'unknown' },
+        })
+        const removed = yield* write(profile, nothingWanted, adopted.record)
         assert.deepStrictEqual(yield* read(fs, path, profile), theirs, 'the keys stay: we cannot say they were ours')
-        assert.isTrue(removed.leftInPlace, 'and the pass says so, so the caller can point at the file')
+        assert.deepStrictEqual(
+          [...removed.leftInPlace].sort(),
+          ['availableModels', 'enforceAvailableModels', 'fastMode'],
+          'and the pass says so, so the caller can point at the file',
+        )
         assert.isNull(removed.record)
       }),
     )
 
-    it.effect('each key comes back as the file held it, even the one our list never set', () =>
+    it.effect('each key comes back as the file held it, even the one our want never set', () =>
       Effect.gen(function* () {
         const { fs, profile } = yield* scratch
         const path = yield* Path.Path
         const file = path.join(profile, 'settings.json')
-        // Only the enforcement key, and a value of its own: our list would otherwise leave `availableModels` set and turn
+        // Only the enforcement key, and a value of its own: our want would otherwise leave `availableModels` set and turn
         // a `false` into `true` for good.
         const theirs = { enforceAvailableModels: false }
         yield* fs.writeFileString(file, `${JSON.stringify(theirs)}\n`)
-        const wrote = yield* write(profile, allowed)
-        yield* write(profile, [], wrote.record)
+        const wrote = yield* write(profile, listOnly)
+        yield* write(profile, nothingWanted, wrote.record)
         assert.deepStrictEqual(yield* read(fs, path, profile), theirs, 'no key we never touched, and no value we chose')
       }),
     )
 
-    it.effect('a list a person edits while the list is set becomes the value that comes back', () =>
+    it.effect('a list a person edits while ours is set becomes the value that comes back', () =>
       Effect.gen(function* () {
         const { fs, profile } = yield* scratch
         const path = yield* Path.Path
         const file = path.join(profile, 'settings.json')
         const theirs = { availableModels: ['claude-sonnet-9'], enforceAvailableModels: false }
         yield* fs.writeFileString(file, `${JSON.stringify(theirs)}\n`)
-        const first = yield* write(profile, allowed)
+        const first = yield* write(profile, listOnly)
         const edited = { availableModels: ['claude-haiku-5-5'], enforceAvailableModels: true }
         yield* fs.writeFileString(file, `${JSON.stringify(edited)}\n`)
-        const second = yield* write(profile, allowed, first.record)
+        const second = yield* write(profile, listOnly, first.record)
         assert.deepStrictEqual(second.record?.before, {
-          kind: 'known',
-          models: { present: true, value: ['claude-haiku-5-5'] },
-          enforced: { present: true, value: true },
+          availableModels: { kind: 'held', present: true, value: ['claude-haiku-5-5'] },
+          // Their edit kept the `enforceAvailableModels` we wrote, so that key is still ours and keeps what it held before
+          // us — a value two people cannot tell apart is one we cannot call theirs.
+          enforceAvailableModels: { kind: 'held', present: true, value: false },
+          fastMode: { kind: 'held', present: false },
         })
-        yield* write(profile, [], second.record)
-        assert.deepStrictEqual(yield* read(fs, path, profile), edited, 'their edit comes back, not the value before it')
+        yield* write(profile, nothingWanted, second.record)
+        assert.deepStrictEqual(
+          yield* read(fs, path, profile),
+          { availableModels: ['claude-haiku-5-5'], enforceAvailableModels: false },
+          'their new list comes back, not ours, and the key we wrote before goes back to what it held',
+        )
       }),
     )
 
-    it.effect('a pass that could not read the record writes the list and leaves the record alone', () =>
+    it.effect('a pass that could not read the record writes our settings and leaves the record alone', () =>
       Effect.gen(function* () {
         const { fs, profile } = yield* scratch
         const path = yield* Path.Path
@@ -208,12 +332,12 @@ describe('a Claude profile’s available models', () => {
         const theirs = { availableModels: ['claude-sonnet-9'], enforceAvailableModels: false }
         yield* fs.writeFileString(file, `${JSON.stringify(theirs)}\n`)
         // `undefined` is the store read that failed: our own values must never be recorded as the earlier ones.
-        const outcome = yield* ClaudeProfileSettings.write(profile, allowed, undefined).pipe(Effect.provide(NodeServices.layer))
-        assert.deepStrictEqual(yield* read(fs, path, profile), { availableModels: allowed, enforceAvailableModels: true })
+        const outcome = yield* ClaudeProfileSettings.write(profile, listOnly, undefined).pipe(Effect.provide(NodeServices.layer))
+        assert.deepStrictEqual(yield* read(fs, path, profile), { availableModels: allowed, enforceAvailableModels: true, fastMode: false })
         assert.isUndefined(outcome.record, 'nothing is recorded from a pass that could not read')
-        const nothing = yield* ClaudeProfileSettings.write(profile, [], undefined).pipe(Effect.provide(NodeServices.layer))
-        assert.isFalse(nothing.wrote, 'and with no list to write it does nothing at all')
-        assert.deepStrictEqual(yield* read(fs, path, profile), { availableModels: allowed, enforceAvailableModels: true })
+        const nothing = yield* ClaudeProfileSettings.write(profile, nothingWanted, undefined).pipe(Effect.provide(NodeServices.layer))
+        assert.isFalse(nothing.wrote, 'and with nothing wanted it does nothing at all')
+        assert.deepStrictEqual(yield* read(fs, path, profile), { availableModels: allowed, enforceAvailableModels: true, fastMode: false })
       }),
     )
 
@@ -223,7 +347,7 @@ describe('a Claude profile’s available models', () => {
         const path = yield* Path.Path
         const file = path.join(profile, 'settings.json')
         yield* fs.writeFileString(file, '{ not json')
-        yield* write(profile, allowed)
+        yield* write(profile, listOnly)
         assert.strictEqual(yield* fs.readFileString(file), '{ not json', 'an unreadable file is left as it is')
       }),
     )

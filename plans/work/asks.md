@@ -138,7 +138,8 @@ commit reached trunk is `landed` with that commit (`ask00001`, `ask00002`: `954d
 - [ ] Goal ref in chat: a thread running under a goal shows the goal reference (id/title, link to the goal) in the chat view (owner, 2026-12-21).
 - [ ] Hot env leak: the live --hot successor sets NOTRECODE_HOT_SINCE and never clears it, so every agent session inherits it and any `notre serve --hot` an agent starts hands over at boot. Fix: delete it from process.env once the successor has read it (packages/runtime/src/hot-plugins.ts:608), or scrub it from the agent spawn env (thread b6b03aff, 2026-12-21). ^henv7ekz state:open
 - [ ] vibe lostDispatch auto-retry: a vibe run whose dispatch was lost is not retried automatically (thread b6b03aff, 2026-12-21).
-- [ ] Fast mode toggle inside the model picker ^ask00038 state:open owner:agent
+- [ ] Claude Code's fast mode can never be on in a thread NOTREcode runs: every Claude profile this installation writes says `fastMode: false`, and `cli.claude.fastMode` is the one setting that allows it ^a4es76nh state:built owner:agent reason:"i dont want to use the fast mode tho"
+- [ ] Fast mode toggle inside the model picker ^ask00038 state:declined owner:person reason:"i dont want to use the fast mode tho"
 - [ ] Smart backlog resolution when a linked thread finishes ^ask00039 state:open owner:agent
 - [ ] Cmd+W closes the PWA window instead of the current tab ^ask00040 state:open owner:agent
 - [ ] Closing the whole window ends its list of closed tabs, while a closed New thread tab's unsent draft stays on the device with no way back to it (left from ask00040, "Cmd+W closes the PWA window instead of the current tab"); waits because the reviewer asked to record it, not build it; starts again when the owner or the lead picks how such a draft is found again ^tabwnd40

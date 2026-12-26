@@ -143,15 +143,17 @@ the turn summary landed. Re-check a row against main before starting it: some ma
 | 5    | `pull-request-viewer`                                             | Only the thread's own pull request, not every one involving you (Summary / Timeline / Code)           | M    |
 | 6    | `deliverables`, `image-preview`                                   | Review draws a changed image's new version only, no base version beside it                            | S    |
 | 7    | `browse` (paired real browser)                                    | `agent-browser` drives its own Chromium; a bridge to the person's browser waits on the owner          | L    |
-| 8    | `model-effort-picker` Fast mode                                   | No fast-mode flag beside effort                                                                       | S    |
-| 9    | `backlog-jira`, `backlog-notion`, `backlog-gitea`                 | Backlog syncs GitHub and Linear only; others come through the provider seam when a project needs them | M    |
-| 10   | `seasonal-theme`                                                  | Themes are data, so this is a theme pack, not code                                                    | S    |
-| 11   | Edit an earlier prompt and re-run from there                      | `checkpoints.rewind` and `threads.fork` exist, but no message action drives them                      | S    |
+| 8    | `backlog-jira`, `backlog-notion`, `backlog-gitea`                 | Backlog syncs GitHub and Linear only; others come through the provider seam when a project needs them | M    |
+| 9    | `seasonal-theme`                                                  | Themes are data, so this is a theme pack, not code                                                    | S    |
+| 10   | Edit an earlier prompt and re-run from there                      | `checkpoints.rewind` and `threads.fork` exist, but no message action drives them                      | S    |
 
-Deliberately skipped: a whiteboard per project (spaces pages cover shared notes), voice input (the OS keyboard
-dictates), computer use (`agent-browser` covers web checks), office kits, plain-git worktrees (until a git-only project
-needs them), message thumbs feedback (`self-improve` signals instead), a public tunnel wizard (relay and portals cover
-reach), and DSH internals (frame layout, input triggers, request messages, shared streams, resource packs).
+Deliberately skipped: a fast-mode flag beside effort (`model-effort-picker`'s: the owner does not use fast mode — "i dont
+want to use the fast mode tho", ask00038 — so every Claude profile this installation writes says `fastMode: false`
+instead, and `cli.claude.fastMode` is the one switch that allows it back), a whiteboard per project (spaces pages cover
+shared notes), voice input (the OS keyboard dictates), computer use (`agent-browser` covers web checks), office kits,
+plain-git worktrees (until a git-only project needs them), message thumbs feedback (`self-improve` signals instead), a
+public tunnel wizard (relay and portals cover reach), and DSH internals (frame layout, input triggers, request messages,
+shared streams, resource packs).
 
 ## Progress
 

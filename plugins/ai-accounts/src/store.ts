@@ -177,8 +177,8 @@ export const migrations: ReadonlyArray<Migration> = [
     run: Effect.flatMap(Effect.service(SqlClient.SqlClient), sql => sql`ALTER TABLE ai_accounts ADD COLUMN spend_credit INTEGER NOT NULL DEFAULT 0`),
   },
   {
-    // What each Claude profile's `settings.json` held before this plugin wrote its allow-list into it, so taking the list
-    // away gives a person their own values back instead of guessing (`ClaudeProfileSettings`).
+    // What each Claude profile's `settings.json` held before this plugin wrote its own keys into it, so taking them away
+    // gives a person their own values back instead of guessing (`ClaudeProfileSettings`).
     id: '017-ai-accounts-claude-settings',
     run: Effect.flatMap(
       Effect.service(SqlClient.SqlClient),
@@ -636,7 +636,7 @@ export const makeStore = (options: { readonly sql: SqlClient.SqlClient; readonly
           ON CONFLICT (thread_id, kind) DO UPDATE SET account_id = excluded.account_id, pinned = 1`
     ).pipe(Effect.asVoid, Effect.mapError(storeFailure('record the thread account')), announce(account ?? '', 'state'))
 
-  /** What the allow-list writer recorded for one Claude profile, or null when it never wrote there. */
+  /** What the settings writer recorded for one Claude profile, or null when it never wrote there. */
   const claudeAllowRecord = (profileDir: string) =>
     sql<{ readonly record: string }>`SELECT record FROM ai_accounts_claude_settings WHERE profile_dir = ${profileDir}`.pipe(
       Effect.mapError(storeFailure('read the claude settings record')),

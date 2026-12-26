@@ -438,15 +438,15 @@ export const aiAccountsPlugin = (options: AiAccountsOptions = {}) =>
       )
 
       /** One lock per profile: the pass at a start and a lease can meet on the same file, and both read then write. */
-      const allowListLockCreation = yield* Semaphore.make(1)
-      const allowListLocks = yield* Ref.make(new Map<string, Semaphore.Semaphore>())
-      const allowListLockFor = (profileDir: string) =>
-        allowListLockCreation.withPermit(
+      const settingsLockCreation = yield* Semaphore.make(1)
+      const settingsLocks = yield* Ref.make(new Map<string, Semaphore.Semaphore>())
+      const settingsLockFor = (profileDir: string) =>
+        settingsLockCreation.withPermit(
           Effect.gen(function* () {
-            const held = (yield* Ref.get(allowListLocks)).get(profileDir)
+            const held = (yield* Ref.get(settingsLocks)).get(profileDir)
             if (held !== undefined) return held
             const made = yield* Semaphore.make(1)
-            yield* Ref.update(allowListLocks, locks => new Map(locks).set(profileDir, made))
+            yield* Ref.update(settingsLocks, locks => new Map(locks).set(profileDir, made))
 
             return made
           }),
@@ -454,28 +454,30 @@ export const aiAccountsPlugin = (options: AiAccountsOptions = {}) =>
 
       /**
        * One local Claude profile's `settings.json` carries the models this installation allows, so the CLI's own `/fast`
-       * cannot switch the session onto another one, and so a `claude` run beside us with that profile is limited too.
-       * What the file held before the first write is recorded in this plugin's store, so taking the list away gives a
-       * person their own values back — and a profile we never wrote, or one they changed since, is never touched.
+       * cannot switch the session onto another one, and says `fastMode: false` unless a person allows fast mode there, so
+       * no turn pays its price — and a `claude` run beside us with that profile is held to both. What the file held
+       * before the first write is recorded in this plugin's store, so taking our settings away gives a person their own
+       * values back — and a profile we never wrote, or one they changed since, is never touched.
        */
-      const applyAllowList = (profileDir: string) => Effect.flatMap(allowListLockFor(profileDir), lock => lock.withPermit(applyAllowListWithinLock(profileDir)))
+      const applyProfileSettings = (profileDir: string) =>
+        Effect.flatMap(settingsLockFor(profileDir), lock => lock.withPermit(applyProfileSettingsWithinLock(profileDir)))
 
-      const applyAllowListWithinLock = (profileDir: string) =>
+      const applyProfileSettingsWithinLock = (profileDir: string) =>
         Effect.gen(function* () {
-          const models = cliOf('claude').only
+          const { only: models, fastMode } = cliOf('claude')
           const read = yield* Effect.result(store.claudeAllowRecord(profileDir))
-          // A read that failed leaves the record alone: with a list to write it is still written, but recording it now
+          // A read that failed leaves the record alone: with keys to write they are still written, but recording them now
           // could overwrite what the file held before us with our own values.
           if (Result.isFailure(read))
-            yield* Effect.logWarning('the allow-list record of a Claude profile could not be read: the list is written and the record left as it is', {
+            yield* Effect.logWarning('the settings record of a Claude profile could not be read: our settings are written and the record left as it is', {
               profile: profileDir,
               error: read.failure,
             })
           const record = Result.isSuccess(read) ? read.success : undefined
-          const outcome = yield* ClaudeProfileSettings.write(profileDir, models, record)
-          if (outcome.leftInPlace)
+          const outcome = yield* ClaudeProfileSettings.write(profileDir, { models, fastMode }, record)
+          if (outcome.leftInPlace.length > 0)
             yield* Effect.logWarning(
-              `a Claude profile keeps the models its own settings name, which this installation never recorded writing (${profileDir}): remove availableModels and enforceAvailableModels from its settings.json by hand to lift the limit`,
+              `a Claude profile keeps the settings this installation never recorded writing (${profileDir}): remove ${outcome.leftInPlace.join(' and ')} from its settings.json by hand to lift them`,
             )
           if (outcome.record === undefined || record === undefined) return
           if (ClaudeProfileSettings.recordToStore(outcome.record) === ClaudeProfileSettings.recordToStore(record)) return
@@ -484,18 +486,18 @@ export const aiAccountsPlugin = (options: AiAccountsOptions = {}) =>
           Effect.provideService(FileSystem.FileSystem, fs),
           Effect.provideService(Path.Path, path),
           Effect.catchCause(cause =>
-            Effect.logWarning('the allow-list was not written into a Claude profile; the next pass retries', { profile: profileDir, cause: String(cause) }),
+            Effect.logWarning('the settings were not written into a Claude profile; the next pass retries', { profile: profileDir, cause: String(cause) }),
           ),
         )
 
       /**
        * Before a local Claude turn: the profile trusts the folders the person trusts in their own Claude, and its settings
-       * carry the models this installation allows.
+       * carry the models this installation allows and fast mode off.
        */
       const prepareLease = (account: Account, host: string) =>
         account.kind === 'claude' && host === localHost && account.profileDir !== null
           ? carryClaudeTrust(account.profileDir).pipe(
-              Effect.andThen(applyAllowList(account.profileDir)),
+              Effect.andThen(applyProfileSettings(account.profileDir)),
               Effect.provideService(FileSystem.FileSystem, fs),
               Effect.provideService(Path.Path, path),
             )
@@ -503,18 +505,19 @@ export const aiAccountsPlugin = (options: AiAccountsOptions = {}) =>
 
       /**
        * Every enabled local Claude profile, not only the one a turn is about to use: an account nobody has run yet has no
-       * settings.json, so a `claude` run beside us with that profile would offer every model. A boot never waits for it.
+       * settings.json, so a `claude` run beside us with that profile would offer every model, fast mode included. A boot
+       * never waits for it.
        */
-      const applyAllowListToEveryProfile = Effect.gen(function* () {
+      const applyProfileSettingsToEveryProfile = Effect.gen(function* () {
         const stored = yield* store.list({ kind: 'claude', host: localHost, enabled: true })
-        yield* Effect.forEach(stored, entry => (entry.account.profileDir === null ? Effect.void : applyAllowList(entry.account.profileDir)), {
+        yield* Effect.forEach(stored, entry => (entry.account.profileDir === null ? Effect.void : applyProfileSettings(entry.account.profileDir)), {
           concurrency: 2,
           discard: true,
         })
       }).pipe(
-        Effect.catchCause(cause => Effect.logWarning('the allow-list was not written into every enabled Claude profile; the next start retries', { cause })),
+        Effect.catchCause(cause => Effect.logWarning('our settings were not written into every enabled Claude profile; the next start retries', { cause })),
       )
-      yield* Effect.forkScoped(applyAllowListToEveryProfile)
+      yield* Effect.forkScoped(applyProfileSettingsToEveryProfile)
 
       /** The lease that selects one profile: `local` here, or the worker whose copy of the workspace holds it. */
       const leaseFor = (account: Account, host: string): Effect.Effect<ExternalAccountLease> =>
@@ -1091,6 +1094,8 @@ export const aiAccountsPlugin = (options: AiAccountsOptions = {}) =>
           extraModels: override?.extraModels ?? [],
           // The allow-list, if the person set one: what this kind's profiles may offer and run, whatever a read answers.
           only: override?.only ?? [],
+          // Whether the person allows Claude Code's fast mode in this kind's profiles: off unless they say so.
+          fastMode: override?.fastMode ?? false,
         }
       }
       const isCliKind = (kind: AccountKind): kind is CliKind => kind !== 'api'

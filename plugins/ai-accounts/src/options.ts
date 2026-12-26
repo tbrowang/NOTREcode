@@ -23,6 +23,12 @@ const CliOverride = Schema.Struct({
    * switch a session onto a model outside the list.
    */
   only: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
+  /**
+   * Allow Claude Code's fast mode in the Claude profiles this installation writes (Claude only). Off by default: every
+   * one of them says `fastMode: false`, so no turn pays fast mode's price or has its model switched by it. On, our
+   * `fastMode: false` is given back and `/fast` works again in those profiles.
+   */
+  fastMode: Schema.optionalKey(Schema.Boolean),
 })
 const Millis = Schema.Int.check(Schema.isGreaterThan(0))
 const isZone = Schema.makeFilter<string>(zone =>

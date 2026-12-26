@@ -40,6 +40,7 @@ describe('the model allow-list written into a Claude profile', () => {
         assert.deepStrictEqual(decode(yield* fs.readFileString(path.join(profileDir, 'settings.json'))), {
           availableModels: allowed,
           enforceAvailableModels: true,
+          fastMode: false,
         })
         // The person's own Claude settings are theirs: same bytes before and after (or still absent).
         assert.strictEqual(Option.getOrNull(yield* Effect.option(fs.readFileString(own))), ownBefore, 'nothing is written into the owner’s own ~/.claude')
@@ -84,8 +85,8 @@ describe('the model allow-list written into a Claude profile', () => {
         for (const id of ['claude-a', 'claude-b'])
           assert.deepStrictEqual(
             yield* eventually(id),
-            { availableModels: allowed, enforceAvailableModels: true },
-            `${id} carries the list with no turn started`,
+            { availableModels: allowed, enforceAvailableModels: true, fastMode: false },
+            `${id} carries the list and fast mode off with no turn started`,
           )
         assert.isFalse(yield* fs.exists(settings('claude-off')), 'a disabled account keeps no file')
         assert.strictEqual(Option.getOrNull(yield* Effect.option(fs.readFileString(own))), ownBefore, 'a start writes nothing into the owner’s own ~/.claude')
@@ -133,12 +134,17 @@ describe('the model allow-list written into a Claude profile', () => {
         const record = rows[0] === undefined ? null : JSON.parse(rows[0].record)
         assert.deepStrictEqual(
           record?.before,
-          { kind: 'known', models: { present: true, value: ['claude-sonnet-9'] }, enforced: { present: true, value: false } },
+          {
+            availableModels: { kind: 'held', present: true, value: ['claude-sonnet-9'] },
+            enforceAvailableModels: { kind: 'held', present: true, value: false },
+            fastMode: { kind: 'held', present: false },
+          },
           'the earlier values are the person’s, whatever order the two passes ran in',
         )
         assert.deepStrictEqual(decode(yield* fs.readFileString(path.join(profileDir, 'settings.json'))), {
           availableModels: allowed,
           enforceAvailableModels: true,
+          fastMode: false,
         })
       }).pipe(Effect.provide(NodeServices.layer)),
     20_000,
