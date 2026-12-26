@@ -1,6 +1,6 @@
 import { Cause, Context, Effect, Exit, Option, Schema, Stream } from 'effect'
 import { erase, type ErasedValue } from './erase.ts'
-import { type Band, bands, type ContributionSpec, type ObserveEvent, strengths, type Verdict } from './contribution.ts'
+import { type Band, bands, type ContributionSpec, type ObserveEvent, strengths, Verdict } from './contribution.ts'
 import { ApprovalRequired, InvalidInput, OperationDenied, ResolutionError, resolutionError } from './errors.ts'
 import { type ApprovalIssuerShape, CurrentApproval } from './approval.ts'
 import { errorHints } from './hints.ts'
@@ -184,6 +184,8 @@ export interface Judgement {
 
 const verdictRank = { Allow: 0, Defer: 1, Ask: 2, Deny: 3 } satisfies Record<Verdict['_tag'], number>
 
+const changeOf = (verdict: Verdict) => (verdict._tag === 'Ask' ? verdict.change : undefined)
+
 const allowed: Verdict = { _tag: 'Allow' }
 
 interface Judged {
@@ -191,11 +193,24 @@ interface Judged {
   readonly verdict: Verdict
 }
 
-/** Deny > Ask > Defer > Allow. Among equal asks one that names the call it stands for wins, else the first in order. */
+/** Among asks the one that describes its change decides, so a person never says yes to a change they were not shown; then one that names the call it stands for. */
+const askWeight = (verdict: Verdict) => {
+  if (verdict._tag !== 'Ask') return 0
+
+  return verdict.change === undefined ? (verdict.covers === undefined ? 0 : 0.25) : 0.5
+}
+
+/** Deny > Ask > Defer > Allow; among equals the first in order. */
 const strictest = (verdicts: ReadonlyArray<Judged>): Judged | undefined => {
-  const weight = ({ verdict }: Judged) => verdictRank[verdict._tag] + (verdict._tag === 'Ask' && verdict.covers !== undefined ? 0.5 : 0)
+  const weight = ({ verdict }: Judged) => verdictRank[verdict._tag] + askWeight(verdict)
   let worst: Judged | undefined
   for (const entry of verdicts) if (worst === undefined || weight(entry) > weight(worst)) worst = entry
+  // One card shows one change, so a yes to it would let the other one through unseen.
+  const described = verdicts.filter(entry => changeOf(entry.verdict) !== undefined)
+  const second = described[1]
+  if (worst?.verdict._tag === 'Ask' && second !== undefined)
+    return { item: second.item, verdict: Verdict.deny(`${described.map(entry => entry.item.id).join(' and ')} each ask about a change of their own`) }
+
   return worst
 }
 
@@ -371,7 +386,8 @@ export const compilePlan = (plan: PlanInput): CompiledPlan | ResolutionError => 
             })
           }
           if (worst?.verdict._tag === 'Ask') {
-            const approvedBy = plan.approverOf(yield* CurrentApproval, { operationId: operation.id, input })
+            const { change } = worst.verdict
+            const approvedBy = plan.approverOf(yield* CurrentApproval, { operationId: operation.id, input, change })
             if (approvedBy !== undefined) {
               log.record({
                 operationId: operation.id,
@@ -388,6 +404,7 @@ export const compilePlan = (plan: PlanInput): CompiledPlan | ResolutionError => 
               reason: worst.verdict.reason,
               by: worst.item.id,
               hint: errorHints.approval(operation.id),
+              ...(change === undefined ? {} : { change }),
               ...(worst.verdict.covers === undefined ? {} : { covers: worst.verdict.covers }),
             })
           }
