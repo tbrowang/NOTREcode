@@ -616,8 +616,9 @@ first=$(queue unit t/three.test.ts --fresh); second=$(NOTRECODE_TEST_DETACHED_OW
 check "a name the host never served does not go before a run that was there first" '[ "$(at "$first" picked)" -lt "$(at "$second" picked)" ]'
 # A host keeps thousands of ended runs for days, and every command asks each host for its status before it sends anything.
 for v in "$T"/a/d/host-*.sh; do :; done
-looks=$(env HOME="$T/a" NOTRECODE_TEST_DETACHED_ROOT="$T/a/d" bash -x "$v" status '' '' me none unit </dev/null 2>&1 >/dev/null | grep -c "$first/state")
-check "one question about the host looks at an ended run once, not once per answer ($looks)" '[ "$looks" = 1 ]'
+env HOME="$T/a" NOTRECODE_TEST_DETACHED_ROOT="$T/a/d" bash -x "$v" status '' '' me none unit </dev/null 2>"$T/trace" >/dev/null
+walks=$(grep -cE '^\++ walk( |$)' "$T/trace"); looks=$(grep -c "$first/state" "$T/trace")
+check "one question about the host goes through the runs once, not once per answer, and the shell opens no ended one ($walks, $looks)" '[ "$walks" = 1 ] && [ "$looks" = 0 ]'
 fi
 
 if want patience; then
@@ -937,6 +938,13 @@ asks; one=$started short=$before; lists; one_listed=$listed
 for n in 1 2 3 4 5; do cp -R "$d/$id" "$d/copy-$n"; done; asks; lists; rm -r "$T/a/.nix-profile"
 echo "cat started $one times with 1 run waiting, $started with 6; ls started $one_listed programs, then $listed"
 check "nor does the list of runs, which still names each one" '[ "$listed" = "$one_listed" ] && [ "$(grep -c " waiting .* unit 0/1 files, 0 red, rc=, for [0-9]*s$" "$T/listed")" = 6 ]'
+# A host keeps the runs of three days: some thousand ended ones, of which `ls` names ten. Before the
+# next check, whose queue may start and end some of the copies where memory is free.
+for n in 01 02 03 04 05 06 07 08 09 10 11 12; do cp -R "$d/$id" "$d/ended-$n"; echo "done" >"$d/ended-$n/state"; echo "1$n" >"$d/ended-$n/order"; done; : >"$T/walked"
+awk '/^verb=/{print "eval \"real_$(declare -f walk)\"; walk() { echo walk >>\"$WALKED\"; real_walk \"$@\"; }"} {print}' "$v" >"$T/a/d/host-walks.sh"
+WALKED=$T/walked HOME=$T/a NOTRECODE_TEST_DETACHED_ROOT=$T/a/d bash "$T/a/d/host-walks.sh" ls >"$T/listed"; named=$(awk '/^ended-/{printf "%s ", $1}' "$T/listed"); walked=$(wc -l <"$T/walked" | tr -d ' ')
+echo "ls went through the kept runs $walked times and named $named"
+check "ls goes through the kept runs once, and names those that wait and the ten that ended last" '[ "$walked" = 1 ] && [ "$named" = "ended-03 ended-04 ended-05 ended-06 ended-07 ended-08 ended-09 ended-10 ended-11 ended-12 " ] && grep -q "^$id waiting " "$T/listed"'
 # The process that serves a queue looks once a second for as long as anything waits. Three looks at a line it cannot serve, for want of a lane.
 walks() {
   { cat "$HERE/tooling/test-remote/disk.sh"; sed '/^verb=/,$d' "$HERE/tooling/test-remote/host.sh"; } >"$T/functions.sh"; : >"$T/walked"

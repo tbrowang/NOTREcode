@@ -303,22 +303,24 @@ measure_room() { # PROJECT BRIEF, which count beside a gate only
   [[ ! -e $root/host-limits ]] || room_is=$(within_limit "$cpu")
   ! closed >/dev/null || room_is=0
 }
-# The runs in the states grep's words name, as `state order id`, oldest first (a submit writes `order` once). A host keeps
-# thousands of ended runs, so grep reads the states and the shell looks only at the runs asked for. xargs, because their
-# names may not fit one command line. A state that is being renamed right now is a run nobody lists.
-walk() { # GREP_WORDS…
-  local d s at
-  (cd "$runs" && printf '%s\0' */state | xargs -0 grep -H -x "$@" 2>/dev/null) | while IFS=: read -r d s; do
-    d=${d%/state}; [[ $s = queued ]] && s=waiting
-    at=; { read -r at <"$runs/$d/order"; } 2>/dev/null
-    printf '%s\t%s\t%s\n' "$s" "$at" "$d"
-  done | sort -t"$(printf '\t')" -k2,2n -k3,3
+# The runs that have not ended, as `state order id`, oldest first (a submit writes `order` once), and before them the newest
+# ENDED of the ended ones. A host keeps thousands of those, so one process reads the states: with grep, and the shell for each
+# `order`, one `ls` took 0.4 to 0.7 s for this alone (2026-12-26). A state that is being renamed right now is a run nobody lists.
+walk() { # [ENDED]
+  perl -e 'my ($runs, $ended) = @ARGV; chdir $runs or exit; opendir(my $all, ".") or exit; my (@open, @done);
+    sub line { open(my $f, "<", $_[0]) or return; my $line = <$f>; chomp $line if defined $line; $line }
+    while (defined(my $id = readdir $all)) { next if $id =~ /^\./; my $state = line("$id/state"); next if !defined $state;
+      next if $state eq "done" && !$ended; $state = "waiting" if $state eq "queued";
+      push @{$state eq "done" ? \@done : \@open}, [$state, line("$id/order") // "", $id] }
+    sub oldest { sort { ($a->[1] || 0) <=> ($b->[1] || 0) || $a->[2] cmp $b->[2] } @_ }
+    @done = oldest(@done); splice(@done, 0, @done - $ended) if @done > $ended;
+    print join("\t", @$_), "\n" for @done, oldest(@open)' "$runs" "${1:-0}"
 }
 # Run ids in a state, oldest first. `walked` holds the answer for whoever asks many times about one moment: `status`, `ls`, and
 # the process that serves the queue, which walks again for each look because its runs change while it works.
 ids() {
   local row rows
-  if [[ $1 = 'done' ]]; then rows=$(walk 'done'); elif [[ -n ${walked+set} ]]; then rows=$walked; else rows=$(walk -v 'done'); fi
+  if [[ -n ${walked+set} ]]; then rows=$walked; else rows=$(walk); fi
   # Read here, not by awk: one answer to a client asks ten times.
   while IFS= read -r row; do [[ $row = "$1"$'\t'* ]] && printf '%s\n' "${row##*$'\t'}"; done <<<"$rows"
   return 0
@@ -707,7 +709,7 @@ drain() {
   while :; do
     [[ -z $ending ]] || exit 0
     # A run that ends, or is taken back, during a look is seen by the next one, a second later at most: `take` still decides.
-    walked=$(walk -v 'done')
+    walked=$(walk)
     # A run whose process died with the host (a reboot) or that ended for lack of memory (`lost`) goes back to the queue once.
     for id in $(ids running); do
       if ! alive "$(cat "$runs/$id/pid" 2>/dev/null)" && [[ $(state_of "$id") = running ]]; then
@@ -715,7 +717,7 @@ drain() {
         if [[ -e $runs/$id/stop ]]; then echo 143 >"$runs/$id/rc"; set_state "$id" done; wake
         elif [[ -f $runs/$id/requeued ]]; then line_of "$runs/$id/lost" 72; echo "$got" >"$runs/$id/rc"; set_state "$id" done
         else line_of "$runs/$id/lost" 72; echo "$got" >"$runs/$id/requeued"; rm -f -- "$runs/$id/taken"; set_state "$id" waiting; fi
-        walked=$(walk -v 'done')
+        walked=$(walk)
       fi
     done
     gate=; if gate_runs; then holder=$(gate_holder); gate=${holder:-shards}; for r in $(ids running); do : >"$runs/$r/gate"; done; fi
@@ -913,7 +915,7 @@ case $verb in
   # Main's newest script answers the older checkouts of main too (go_on_in_newest): in `status`, `started`, `wait`, `log` and
   # `ls` an argument or a line may be added at the end, never removed or moved.
   status)
-    walked=$(walk -v 'done')
+    walked=$(walk)
     # The requested files arrive on fd 0.
     wanted=$(cat); brief=; ! time_files <(printf '%s\n' "$wanted") 0 | brief_time || brief=yes
     space=$(room "${5:-unit}" "$brief"); landing=${7:--}; heavy_waits "${5:-unit}" && space=0
@@ -1043,13 +1045,13 @@ case $verb in
     [[ $(state_of "$1") = done ]] && rm -rf -- "${runs:?}/$1"
     state_of "$1";;
   ls)
-    walked=$(walk -v 'done')
+    walked=$(walk 10)
     read -r count size < <(packs); echo "repo.git: $size MB in $count packs; $(disk_mb) MB of disk free$(gate_runs && echo '; a landing gate runs here')"
     echo "machine: load$(uptime | sed 's/.*average[s]*://'), $(cores) cores, $(free_mb) MB of memory free, room for $(room unit yes) workers"
     since=$(closed) && echo "closed ($since): nothing starts here"
     disk_short
     # Not a pipe: with no ended run `ids` answers 1, and the client takes that for a host that did not answer.
-    summaries < <(ids running; ids waiting; ids 'done' | tail -n 10);;
+    summaries < <(ids running; ids waiting; ids 'done');;
   disk) start_drain; disk_short;; # a queue start is what lets idle lanes go
   drain) drain;;
   _run) run_one "$@";;
