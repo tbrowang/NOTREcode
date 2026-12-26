@@ -244,7 +244,7 @@ describe('web: the ask-the-user card in the timeline', () => {
             // A finger gets the 44 px target on every control (AGENTS.md plugin rule 5); a pointer gets rows of 32 px or more.
             const controls = viewport.touch === true ? '[data-question="open"] button' : '[data-question="open"] [data-question-choice]'
             const boxes = yield* heights(page, controls)
-            assert.strictEqual(boxes.length, viewport.touch === true ? 4 : 2, 'the two choices, and Skip and Send')
+            assert.strictEqual(boxes.length, viewport.touch === true ? 5 : 2, 'the two choices, Attach files, Skip and Send')
             const target = viewport.touch === true ? 44 : 32
             for (const height of boxes) assert.isAtLeast(height, target - 0.5, `every control is ${target} px tall, measured ${height}`)
             // Skip and Send stay inside the composer's box however tall the preview.

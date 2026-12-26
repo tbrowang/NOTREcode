@@ -868,6 +868,9 @@ const styles = {
     flexDirection: 'column',
     gap: 0.5,
     minWidth: 0,
+    // The turn's width is definite: a wide table would otherwise size the card past the turn's end edge.
+    maxWidth: '100%',
+    boxSizing: 'border-box',
     paddingLeft: 1.5,
     borderLeftWidth: '2px',
     borderLeftStyle: 'solid',

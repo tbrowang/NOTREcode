@@ -886,6 +886,7 @@ From ask 30mcfkkc. Reasons: [plans/31-deferred.md](../31-deferred.md#files-hande
 - [ ] Safe triangle gaps in `@effect/ui-kit`, found beside tr9ng7ex: `Popover` with `openOnHover` has only a close delay, and a `PreviewCard` with several triggers switches at once when another one is crossed. Waits for a surface that shows it to a person; starts again with an upstream report or an exported safe area. ^kt4safe7
 - [x] An id in the thread header is readable or not drawn: under about four characters only its icon shows, with the whole id in the tip and the accessible name (a cut `5re3` read as the id `5`, 26 Dec). Proof: `thread-header-fit.system.test.ts`. ^7bdprae6
 - [ ] In a desktop pane of about 390 px the thread header's title and chips have 18 px and show almost nothing: the model, Share and the buttons on the right take the row. A real phone is fine. Found 26 Dec beside the overlapping chips. ^vj7jxzd6
+- [x] An agent's mail with a wide table was drawn past the end of its turn (1218 px against 895 on a wide screen, 829 against 330 on a phone) and did not scroll: since 4f3470eb00c the mail's box lacked the width limit de5dd590dc0 had set. Proof: `timeline.system.test.ts` red without the limit at both sizes (run `3049ddd02d5afbfd`), green with it (`37e51b140572660e`). ^mdwtb5k7
 
 ## Left by the column edge repair (2026-12-26, message 46a988f2)
 

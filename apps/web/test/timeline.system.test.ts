@@ -27,14 +27,14 @@ const mailBox = (page: Page) =>
   Effect.promise(() =>
     page.locator('#messages [data-mail]').evaluate(turn => {
       const left = (selector: string) => turn.querySelector(selector)?.getBoundingClientRect().left ?? Number.NaN
-      const bubble = turn.querySelector('[data-part="message-bubble"]')?.getBoundingClientRect()
+      const body = turn.querySelector('[data-part="mail-body"]')?.getBoundingClientRect()
       const scroll = turn.querySelector('[data-markdown-table="scroll"]')
       return {
         turnLeft: turn.getBoundingClientRect().left,
         turnRight: turn.getBoundingClientRect().right,
-        bubbleLeft: bubble?.left ?? Number.NaN,
-        bubbleRight: bubble?.right ?? Number.NaN,
-        bubbleBottom: bubble?.bottom ?? Number.NaN,
+        bodyLeft: body?.left ?? Number.NaN,
+        bodyRight: body?.right ?? Number.NaN,
+        bodyBottom: body?.bottom ?? Number.NaN,
         cellLeft: left('td'),
         cellTop: turn.querySelector('td')?.getBoundingClientRect().top ?? Number.NaN,
         scrolls: scroll !== null && scroll.scrollWidth > scroll.clientWidth,
@@ -89,17 +89,17 @@ describe('web: the timeline is an Effect UI body the thread view hosts', () => {
             yield* notreCli(home, ['agents', 'send', `thread:${thread}`, '--body', wideMail, '--wake', 'false'])
             yield* seeAttached(page, '#messages [data-mail] [data-part="message-folded"] tr:first-child > td:first-child')
             const folded = yield* mailBox(page)
-            assert.isAtLeast(folded.bubbleLeft, Math.max(0, folded.turnLeft - 0.5), `the folded card stays in its turn: ${JSON.stringify(folded)}`)
-            assert.isAtMost(folded.bubbleRight, folded.turnRight + 0.5, `the folded card stays in its turn: ${JSON.stringify(folded)}`)
-            assert.isAtLeast(folded.cellLeft, folded.bubbleLeft, `the table's first column shows: ${JSON.stringify(folded)}`)
-            assert.isBelow(folded.cellTop, folded.bubbleBottom, `the folded card shows the table's first lines: ${JSON.stringify(folded)}`)
+            assert.isAtLeast(folded.bodyLeft, Math.max(0, folded.turnLeft - 0.5), `the folded card stays in its turn: ${JSON.stringify(folded)}`)
+            assert.isAtMost(folded.bodyRight, folded.turnRight + 0.5, `the folded card stays in its turn: ${JSON.stringify(folded)}`)
+            assert.isAtLeast(folded.cellLeft, folded.bodyLeft, `the table's first column shows: ${JSON.stringify(folded)}`)
+            assert.isBelow(folded.cellTop, folded.bodyBottom, `the folded card shows the table's first lines: ${JSON.stringify(folded)}`)
             yield* shoot('03-mail-folded')
             yield* Effect.promise(() => page.locator('#messages [data-mail] [data-part="message-lines"]').click())
             yield* seeAttached(page, '#messages [data-mail] [data-part="message-text"] tr:first-child > td:first-child')
             const unfolded = yield* mailBox(page)
-            assert.isAtLeast(unfolded.bubbleLeft, Math.max(0, unfolded.turnLeft - 0.5), `the open card stays in its turn: ${JSON.stringify(unfolded)}`)
-            assert.isAtMost(unfolded.bubbleRight, unfolded.turnRight + 0.5, `the open card stays in its turn: ${JSON.stringify(unfolded)}`)
-            assert.isAtLeast(unfolded.cellLeft, unfolded.bubbleLeft, `the table's first column shows: ${JSON.stringify(unfolded)}`)
+            assert.isAtLeast(unfolded.bodyLeft, Math.max(0, unfolded.turnLeft - 0.5), `the open card stays in its turn: ${JSON.stringify(unfolded)}`)
+            assert.isAtMost(unfolded.bodyRight, unfolded.turnRight + 0.5, `the open card stays in its turn: ${JSON.stringify(unfolded)}`)
+            assert.isAtLeast(unfolded.cellLeft, unfolded.bodyLeft, `the table's first column shows: ${JSON.stringify(unfolded)}`)
             assert.isTrue(unfolded.scrolls, `the wide table scrolls inside the card: ${JSON.stringify(unfolded)}`)
             yield* shoot('04-mail-open')
             yield* Effect.promise(() => page.close())
