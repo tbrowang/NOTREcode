@@ -282,7 +282,9 @@ describe('purge from an archived row', () => {
           yield* seeVisible(page, '#page-dialog')
           const asked = yield* Effect.promise(() => page.locator('#page-dialog').innerText())
           assert.match(asked, /Not copied to the forks that stay: the texts of files the messages mention/u)
-          assert.match(asked, /\n\s*\nNot copied/u, 'the warning is a paragraph of its own')
+          // The text itself: `innerText` depends on the styles, which the page drawn without a browser does not have.
+          const body = yield* Effect.promise(() => page.locator('#page-dialog p').textContent())
+          assert.include(body ?? '', '\n\nNot copied', 'the warning is a paragraph of its own')
           assert.match(asked, /run “notre plugins enable agent-loop” before you delete/u, 'it says how to keep them')
           yield* paths.shoot(page, 'g2-thread-purge-desktop-06-warning.png')
           assert.deepStrictEqual(pageErrors, [], 'no page errors')

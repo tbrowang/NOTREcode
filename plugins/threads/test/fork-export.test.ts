@@ -168,11 +168,7 @@ describe('threads.export and threads.import', () => {
 
       const imported = yield* kernel.invoke(threadsImport, { document: original, asNew: true })
       assert.notStrictEqual(imported.id, source.id, 'the thread id is new')
-      assert.deepStrictEqual(
-        imported.importedFrom,
-        { threadId: source.id, exportedAt: original.exportedAt },
-        'the source thread stays as metadata',
-      )
+      assert.deepStrictEqual(imported.importedFrom, { threadId: source.id, exportedAt: original.exportedAt }, 'the source thread stays as metadata')
       assert.strictEqual(imported.title, original.thread.title)
       assert.strictEqual(imported.project, original.thread.project)
       assert.deepStrictEqual(imported.createdBy, original.thread.createdBy)

@@ -121,33 +121,40 @@ describe('a thread that only reads, on a wrapped CLI', () => {
     }),
   )
 
-  gated('a side chat of a thread that may write: its first turn starts held, and the thread itself stays free', () =>
-    Effect.gen(function* () {
-      const dirs = yield* scratch
-      yield* reapedAtEnd(dirs.home)
-      const claude = yield* warmClaude(dirs)
-      yield* warm(
-        dirs,
-        claude.binary,
-        Effect.gen(function* () {
-          const kernel = yield* Kernel
-          const thread = yield* threadWith('first')
-          assert.strictEqual((yield* run(thread)).state, 'completed')
-          const opened = yield* kernel.invokeEncoded('threads.side.open', { thread }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(OpenedSideChat)))
-          const side = opened.sideChat.threadId
-          yield* say(side, 'aside')
-          const aside = yield* run(side)
-          assert.strictEqual(aside.state, 'completed', aside.reason ?? '')
-          assert.strictEqual((yield* kernel.invoke(agentOnlyReads, { threadId: side })).state, 'on')
-          assert.strictEqual((yield* kernel.invoke(agentOnlyReads, { threadId: thread })).state, 'off')
-        }),
-      )
-      const [free, held, ...more] = yield* claude.started
-      assert.lengthOf(more, 0)
-      assert.notInclude(free ?? '', 'CLAUDE_CODE_SHELL')
-      for (const part of ['--fork-session', '--resume warm-1', 'CLAUDE_CODE_SHELL']) assert.include(held ?? '', part)
-    }),
-  )
+  for (const { name, onlyReads } of [
+    { name: 'a side chat of a thread that may write starts free like its thread', onlyReads: false },
+    { name: 'with `side-chat.onlyReads` on, a side chat’s first turn starts held, and the thread itself stays free', onlyReads: true },
+  ]) {
+    gated(name, () =>
+      Effect.gen(function* () {
+        const dirs = yield* scratch
+        yield* reapedAtEnd(dirs.home)
+        const claude = yield* warmClaude(dirs)
+        yield* warm(
+          dirs,
+          claude.binary,
+          Effect.gen(function* () {
+            const kernel = yield* Kernel
+            if (onlyReads) yield* kernel.invokeEncoded('config.set', { key: 'side-chat.onlyReads', value: true })
+            const thread = yield* threadWith('first')
+            assert.strictEqual((yield* run(thread)).state, 'completed')
+            const opened = yield* kernel.invokeEncoded('threads.side.open', { thread }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(OpenedSideChat)))
+            const side = opened.sideChat.threadId
+            yield* say(side, 'aside')
+            const aside = yield* run(side)
+            assert.strictEqual(aside.state, 'completed', aside.reason ?? '')
+            assert.strictEqual((yield* kernel.invoke(agentOnlyReads, { threadId: side })).state, onlyReads ? 'on' : 'off')
+            assert.strictEqual((yield* kernel.invoke(agentOnlyReads, { threadId: thread })).state, 'off')
+          }),
+        )
+        const [main, side, ...more] = yield* claude.started
+        assert.lengthOf(more, 0)
+        assert.notInclude(main ?? '', 'CLAUDE_CODE_SHELL')
+        for (const part of ['--fork-session', '--resume warm-1']) assert.include(side ?? '', part)
+        assert.strictEqual((side ?? '').includes('CLAUDE_CODE_SHELL'), onlyReads)
+      }),
+    )
+  }
 
   gated('a subagent’s next turn leaves the claude that could write once the thread above it only reads', () =>
     Effect.gen(function* () {
