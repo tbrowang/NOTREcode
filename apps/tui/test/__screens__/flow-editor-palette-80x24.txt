@@ -2,21 +2,21 @@
 │/ search              ││                                                      │
 │ ┌─ palette ────────────────────────────────────────────────────────────────┐ │
 │ │ › edit                                                                   │ │
-│ │ › Edit draft in $EDITOR ctrl+g                                           │ │
-│ │   Open Discover         /discover · discovery.list                       │ │
-│ │   Open Drops            /drops · drop.list                               │ │
-│ │   Open Drafts           /drafts · drafts.list                            │ │
-│ │   Open Devices          /devices · devices.list                          │ │
-│ │   Open Decisions        /decisions · decisions.recent                    │ │
-│ │   Open Side chat        /side · threads.side.open                        │ │
-│ │   Open Setup            /setup · onboarding.status                       │ │
-│ │   Open Landing queue    /queue · integrations.list                       │ │
-│ │   Open Handoff          /handoff · handoff.list                          │ │
-│ │   Open Federation       /federation · shares.list                        │ │
-│ │   Open Subscriptions    /subscriptions · threads.subscriptions           │ │
-│ │   Open Pull requests    /pr · thread.pullRequest.list                    │ │
+│ │ › Edit draft in $EDITOR   ctrl+g                                         │ │
+│ │   Open Discover           /discover · discovery.list                     │ │
+│ │   Open Drops              /drops · drop.list                             │ │
+│ │   Open Drafts             /drafts · drafts.list                          │ │
+│ │   Open Devices            /devices · devices.list                        │ │
+│ │   Open Decisions          /decisions · decisions.recent                  │ │
+│ │   Open Side chat          /side · threads.side.open                      │ │
+│ │   Open Setup              /setup · onboarding.status                     │ │
+│ │   Open Landing queue      /queue · integrations.list                     │ │
+│ │   Open Handoff            /handoff · handoff.list                        │ │
+│ │   Open Federation         /federation · shares.list                      │ │
+│ │   Open Subscriptions      /subscriptions · threads.subscriptions         │ │
+│ │   Open Pull requests      /pr · thread.pullRequest.list                  │ │
+│ │   Open Rights and changes /rights · approvals.allowed                    │ │
 │ └──────────────────────────────────────────────────────────────────────────┘ │
-│                      ││                                                      │
 │                      │└──────────────────────────────────────────────────────┘
 │                      │┌─ new thread · enter sends ───────────────────────────┐
 │                      ││ hello ▸ [pasted 4 lines]                             │

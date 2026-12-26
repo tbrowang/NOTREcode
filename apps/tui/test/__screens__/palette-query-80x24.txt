@@ -11,11 +11,11 @@
 │ │   Open Changes                   /review · reviews.threadDiff            │ │
 │ │   Fix the flaky watcher test     thread                                  │ │
 │ │   team.feed                      The threads of every teammate this ins… │ │
+│ │   Open Rights and changes        /rights · approvals.allowed             │ │
 │ │   Budget alerts for nightly runs thread                                  │ │
 │ │   runs.list                      Runs, most recently updated first, fil… │ │
 │ │   Open Side chat                 /side · threads.side.open               │ │
 │ │   Open Subscriptions             /subscriptions · threads.subscriptions  │ │
-│ │   Open Pull requests             /pr · thread.pullRequest.list           │ │
 │ └──────────────────────────────────────────────────────────────────────────┘ │
 │                      │└──────────────────────────────────────────────────────┘
 │                      │┌─ message · enter sends · ctrl+j newline ─────────────┐
