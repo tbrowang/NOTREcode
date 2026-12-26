@@ -32,7 +32,7 @@ const script = JSON.stringify(looks.map(look => ({ text: [`Answered (${look.id})
 
 const regions = {
   'thread.header': ['core:lead-actions', 'core:title', 'core:actions', 'core:run-state', 'core:replay', 'core:launchers', 'core:trail'],
-  'thread.body': ['core:landing', 'core:onboarding', 'core:timeline', 'core:run-control'],
+  'thread.body': ['core:landing', 'core:onboarding', 'core:shared', 'core:timeline', 'core:run-control'],
   'thread.composer': ['core:request', 'core:notices', 'core:composer', 'core:reader'],
   'thread.composer.start': ['core:attach', 'core:plan', 'core:quota', 'core:folder', 'core:status'],
   'thread.composer.end': ['core:more', 'models.picker', 'core:context', 'core:send'],
@@ -43,7 +43,7 @@ const regions = {
 } as const
 
 /** The items a new thread's page leaves out until its first send (`threadOnly` in the threads plugin's regions). */
-const threadOnlyItems: ReadonlySet<string> = new Set(['core:timeline', 'core:run-control', 'core:request', 'core:status'])
+const threadOnlyItems: ReadonlySet<string> = new Set(['core:shared', 'core:timeline', 'core:run-control', 'core:request', 'core:status'])
 
 /**
  * Every region drawn in the thread panel, its items in order, and the two wrappers the shell added. `start` is the page
