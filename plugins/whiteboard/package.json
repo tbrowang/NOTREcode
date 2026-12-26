@@ -14,7 +14,7 @@
   "dependencies": {
     "@effect/ui": "catalog:",
     "@effect/ui-kit": "catalog:",
-    "@excalidraw/excalidraw": "0.18.1",
+    "@excalidraw/excalidraw": "0.18.0-6917251",
     "@notrecode/artifacts": "workspace:*",
     "@notrecode/design": "workspace:*",
     "@notrecode/kernel": "workspace:*",

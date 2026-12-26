@@ -46,8 +46,23 @@ type Serialized = Parameters<typeof serializeAsJSON>
 
 /** The one editor call this canvas makes. */
 interface EditorApi {
-  readonly scrollToContent: (target: undefined, options: { readonly fitToViewport: boolean; readonly viewportZoomFactor: number }) => void
+  readonly setViewport: (options: {
+    readonly target: Serialized[0]
+    readonly fit: 'contain'
+    readonly offsets: { readonly ui: true }
+    readonly animation: false
+  }) => void
 }
+
+/**
+ * The page's bare form controls (`packages/design/src/preset.ts`) draw their own box, tick and dot, and Excalidraw lays
+ * an invisible native input over the switch or choice it draws itself: without this reset the export dialog showed both.
+ * It precedes the editor's sheet and weighs what its lightest input rule does, so every rule of Excalidraw's still wins.
+ * The dialogs are drawn on `body`, outside the canvas, under a container that carries the `excalidraw` class too.
+ */
+const pageControlsReset = ['', '::before']
+  .map(part => `.excalidraw :is(input:not([class]), textarea:not([class]), input[type="checkbox"], input[type="radio"])${part} { all: revert }`)
+  .join('\n')
 
 const themeOf = (): 'light' | 'dark' => (globalThis.document?.documentElement.getAttribute('data-scheme') === 'dark' ? 'dark' : 'light')
 
@@ -98,7 +113,7 @@ export const bindCanvas = Effect.fnUntraced(function* (input: {
     Effect.sync(() => {
       const style = document.createElement('style')
       style.dataset['whiteboardEditor'] = ''
-      style.textContent = editorStyles
+      style.textContent = `${pageControlsReset}\n${editorStyles}`
       document.head.append(style)
       return style
     }),
@@ -115,15 +130,17 @@ export const bindCanvas = Effect.fnUntraced(function* (input: {
             null,
             null,
           ).then((restored: RestoredScene) => ({ elements: restored.elements, appState: restored.appState, files: restored.files, scrollToContent: true })),
+          // The file name an export starts from.
+          name: board.board.title,
           theme: themeOf(),
-          excalidrawAPI: (api: EditorApi) => {
-            editor = api
+          onExcalidrawAPI: (api: EditorApi | null) => {
+            editor = api ?? undefined
           },
           onChange: (elements: Serialized[0], appState: Serialized[1], files: Serialized[2]) => {
-            // The first change is the restored scene arriving: fit the whole drawing, a phone's 390 px included.
+            // The first change is the restored scene arriving: fit the whole drawing, a phone's 390 px included, clear of the toolbars.
             if (!fitted && editor !== undefined && elements.length > 0) {
               fitted = true
-              editor.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: 0.9 })
+              editor.setViewport({ target: elements, fit: 'contain', offsets: { ui: true }, animation: false })
             }
             const scene = decodeSerialized(serializeAsJSON(elements, appState, files, 'local'))
             if (Option.isNone(scene)) return

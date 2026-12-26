@@ -31,15 +31,23 @@ plugin loads.
 ## The panel
 
 **Whiteboards** in the new-tab launcher: the boards with their scope (thread, project or all threads), shape count and
-last edit; **New board** creates one in the focused thread; **Delete** asks first. Opening a board loads Excalidraw 0.18.1
-and React 18.3.1 (the versions dshfiles ships) as one lazy chunk with its own stylesheet, so the page carries neither;
+last edit; **New board** creates one in the focused thread; **Delete** asks first. Opening a board loads Excalidraw
+0.18.0-6917251 and React 18.3.1 as one lazy chunk with its own stylesheet, so the page carries neither;
 the drawing is fitted to the pane and autosaves 800 ms after the last edit at the revision it read. When someone else
 saved first, the bar says **Changed elsewhere** and **Load newer version** reopens the stored scene.
 
-| Desktop                                             | Phone                                             |
-| --------------------------------------------------- | ------------------------------------------------- |
-| ![Boards list](artifacts/wb-list-desktop.png)       | ![Boards list](artifacts/wb-list-phone.png)       |
-| ![An agent's board](artifacts/wb-board-desktop.png) | ![An agent's board](artifacts/wb-board-phone.png) |
+The Excalidraw version is a pinned build of its `master` (npm tag `next`, 2026-12-17), what excalidraw.com runs: the last
+stable release, 0.18.1, still has the old export dialog. Its number sorts below 0.18.1 but its code is newer; move to the
+next stable release when there is one.
+
+The page's own look for bare checkboxes and radios is reset inside the editor (`src/ui/canvas.ts`), because Excalidraw
+lays invisible native ones over the switches it draws. A file exported from the editor starts from the board's title.
+
+| Desktop                                                | Phone                                                |
+| ------------------------------------------------------ | ---------------------------------------------------- |
+| ![Boards list](artifacts/wb-list-desktop.png)          | ![Boards list](artifacts/wb-list-phone.png)          |
+| ![An agent's board](artifacts/wb-board-desktop.webp)   | ![An agent's board](artifacts/wb-board-phone.webp)   |
+| ![The export dialog](artifacts/wb-export-desktop.webp) | ![The export dialog](artifacts/wb-export-phone.webp) |
 
 Excalidraw fetches its hand-drawn fonts from its default CDN (`esm.sh`) the first time a board opens; offline, text
 falls back to the system font.

@@ -62,7 +62,7 @@
     {
       "id": "panel",
       "title": "A Whiteboards panel with the Excalidraw editor, loaded on first open",
-      "summary": "The Whiteboards panel lists every board with its scope, shape count and last edit, creates one in the focused thread, and deletes after asking. Opening a board loads Excalidraw and React as their own chunk, fits the drawing to the pane (a phone's 390 px included), and autosaves 800 ms after the last edit at the revision it read; a concurrent edit shows Changed elsewhere with Load newer version. Two panels keep their own open board and half-typed title.",
+      "summary": "The Whiteboards panel lists every board with its scope, shape count and last edit, creates one in the focused thread, and deletes after asking. Opening a board loads Excalidraw and React as their own chunk, fits the drawing to the pane (a phone's 390 px included), and autosaves 800 ms after the last edit at the revision it read; a concurrent edit shows Changed elsewhere with Load newer version. An image exported from the editor is named after the board. Two panels keep their own open board and half-typed title.",
       "surfaces": ["web"],
       "operations": ["whiteboard.list", "whiteboard.create", "whiteboard.read", "whiteboard.update", "whiteboard.remove"],
       "proof": [
@@ -82,14 +82,24 @@
           "test": "scene: two panels keep their own open board and half-typed title"
         },
         {
+          "kind": "system",
+          "file": "plugins/whiteboard/test/export-dialog.system.test.ts",
+          "test": "draws the export dialog with the editor’s controls alone, names the file after the board, and saves a drawn shape"
+        },
+        {
           "kind": "screenshot",
           "desktop": "plugins/whiteboard/artifacts/wb-list-desktop.png",
           "phone": "plugins/whiteboard/artifacts/wb-list-phone.png"
         },
         {
           "kind": "screenshot",
-          "desktop": "plugins/whiteboard/artifacts/wb-board-desktop.png",
-          "phone": "plugins/whiteboard/artifacts/wb-board-phone.png"
+          "desktop": "plugins/whiteboard/artifacts/wb-board-desktop.webp",
+          "phone": "plugins/whiteboard/artifacts/wb-board-phone.webp"
+        },
+        {
+          "kind": "screenshot",
+          "desktop": "plugins/whiteboard/artifacts/wb-export-desktop.webp",
+          "phone": "plugins/whiteboard/artifacts/wb-export-phone.webp"
         }
       ]
     }

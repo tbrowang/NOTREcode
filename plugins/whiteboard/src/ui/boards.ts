@@ -279,6 +279,8 @@ const boardView = BoardsDef.fragment((h, model: BoardsModel) =>
       h.div
         .key(`${model.openId}:${String(model.generation)}`)
         .attr('data-board-canvas', '')
+        // On a phone the editor's tools run along the bottom: the shell's New button leaves them that corner.
+        .attr('data-panel-bottom-bar', '')
         .class(styles.canvas)
         .onMount(BoardCanvas({ boardId: model.openId }).pipe(Mount.map(messageOf))),
     ),
