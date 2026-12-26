@@ -151,6 +151,8 @@ export const BacklogMessage = UiSchema.TaggedEnum({
   /** Generate title: the configured title routes suggest one, which opens in the rename field to keep or edit. */
   TitleAsked: {},
   TitleSuggested: { id: Schema.String, title: Schema.String },
+  ThreadCreated: { id: Schema.String, threadId: Schema.String, open: Schema.Boolean },
+  OpenThread: { threadId: Schema.String },
   Started: { id: Schema.String },
   StartChose: { route: ThreadModelRoute },
   StartCancelled: {},
@@ -421,7 +423,11 @@ export class StartItem extends Command.Service<StartItem>()('backlog-island/Star
     Effect.gen(function* () {
       const client = yield* KernelClient
 
-      return ({ id, route }: { readonly id: string; readonly route: ThreadModelRoute }) => writeThenLoad(client)(client.invoke(backlogStart, { id, route }))
+      return ({ id, route }: { readonly id: string; readonly route: ThreadModelRoute }) =>
+        client.invoke(backlogStart, { id, route }).pipe(
+          Effect.map(({ threadId, openThreadOnStart }) => BacklogMessage.ThreadCreated({ id, threadId, open: openThreadOnStart === true })),
+          Effect.catch(error => Effect.succeed(BacklogMessage.Failed({ message: describeError(error) }))),
+        )
     }),
   )
 }
@@ -1340,6 +1346,7 @@ const styles = {
   headAction: css.class({ flex: 'none' }),
   flipped: css.class({ transform: 'rotate(180deg)' }),
   sheetHead: css.class({
+    flexShrink: 0,
     position: 'sticky',
     top: 0,
     zIndex: 1,
@@ -1500,6 +1507,7 @@ const BacklogModel = Schema.Struct({
   busy: Schema.Boolean,
   /** The item whose Start agent asks what runs; '' when none does. */
   starting: Schema.String,
+  created: Schema.NullOr(Schema.Struct({ id: Schema.String, threadId: Schema.String })),
   error: Schema.String,
   /** Why the last live read failed; '' once one answers. */
   readError: Schema.String,
@@ -2942,6 +2950,15 @@ const sheet = ({ h, model }: Board) => {
         // The title first everywhere, then the properties (beside the text on a wide page, under the title elsewhere).
         h.div.class(classes(styles.sheetMain, styles.titleArea)).children(
           ...titleView(h, item, model.retitling),
+          ...(model.created?.id === item.id
+            ? [
+                h.span.attr('role', 'status').children('Thread created'),
+                Button(h, { props: { type: 'button' }, onPress: BacklogMessage.OpenThread({ threadId: model.created.threadId }) })
+                  .attr('id', 'backlog-open-thread')
+                  .class(classes(buttonClasses.secondarySm, phoneTargets))
+                  .children('Open thread'),
+              ]
+            : []),
           ...(startable && model.starting === item.id
             ? [
                 StartRoute(h, {
@@ -3291,6 +3308,7 @@ export const BacklogNoDeps = BacklogDef.make({
       retitling: null,
       busy: false,
       starting: '',
+      created: null,
       error: '',
       readError: '',
       reads: 0,
@@ -3395,6 +3413,11 @@ export const BacklogNoDeps = BacklogDef.make({
         ? $
         : $.evolve({ itemMenu: false, busy: true, error: '' }).run(SuggestTitle.make({ id: $.model.detail.item.id })),
     TitleSuggested: ($, { id, title }) => ($.model.selected === id ? $.evolve({ busy: false, retitling: { id, title } }) : $.evolve({ busy: false })),
+    ThreadCreated: ($, { id, threadId, open }) => {
+      const next = $.evolve({ busy: false, reads: $.model.reads + 1, created: { id, threadId }, error: '' })
+      return open ? next.emit(IslandEvents.OpenPanel({ kind: 'thread', params: { threadId } })) : next
+    },
+    OpenThread: ($, { threadId }) => $.emit(IslandEvents.OpenPanel({ kind: 'thread', params: { threadId } })),
     Started: ($, { id }) => $.evolve({ starting: id }),
     StartChose: ($, { route }) => ($.model.starting === '' ? $ : $.evolve({ busy: true, starting: '' }).run(StartItem.make({ id: $.model.starting, route }))),
     StartCancelled: $ => $.evolve({ starting: '' }),

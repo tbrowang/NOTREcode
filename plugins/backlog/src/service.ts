@@ -1222,7 +1222,14 @@ export const makeBacklog = Effect.fn('backlog make')(function* (options: Backlog
             }),
           )
 
-          return { item, threadId: thread.id, runId: run.runId, workspace, reviewMode: settings.reviewMode ?? 'human' }
+          return {
+            item,
+            threadId: thread.id,
+            runId: run.runId,
+            workspace,
+            openThreadOnStart: settings.openThreadOnStart === true,
+            reviewMode: settings.reviewMode ?? 'human',
+          }
         }).pipe(Effect.mapError(asStartError)),
       )
     })

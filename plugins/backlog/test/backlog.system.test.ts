@@ -276,6 +276,14 @@ describe('web: backlog board', () => {
             yield* Effect.promise(() => page.locator('[id^="backlog-start-confirm-"]').click())
             yield* seeAttached(page, cardIn('review', title))
             yield* seeText(page, '#backlog-attention', 'review')
+            if (phone(viewport)) {
+              yield* Effect.promise(async () => {
+                const head = await page.locator('#backlog-sheet > :first-child').boundingBox()
+                const close = await page.locator('#backlog-sheet-close').boundingBox()
+                assert.ok(head && close && close.y + close.height <= head.y + head.height, 'the second row fits the sticky header')
+                await page.locator('#backlog-comment').click()
+              })
+            }
             // A card waiting on a person is not a failed run: only its attention diamond is amber (the word is in the
             // sheet), and no other part of the card borrows the run palette's amber or red.
             const paint = yield* Effect.promise(() => workStatePaint(page, cardsOf('review')))

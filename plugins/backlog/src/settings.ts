@@ -37,6 +37,9 @@ export type TitleRoute = typeof TitleRoute.Type
 
 /** `plugins.builtin.backlog.config`. Every field has a default; nothing needs configuring before the first item. */
 export const BacklogSettings = Schema.Struct({
+  openThreadOnStart: Schema.optionalKey(Schema.Boolean).annotate({
+    description: 'Open the new thread after Start agent on the web backlog board. Off by default. Palette tool results and terminal starts stay in place.',
+  }),
   /** Board columns, left to right. Default inbox, todo, doing, review, done, dropped. */
   columns: Schema.optionalKey(
     Schema.Array(Column)

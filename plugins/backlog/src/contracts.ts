@@ -547,6 +547,7 @@ const ExecutionBinding = Schema.Struct({
 })
 
 export const StartResult = Schema.Struct({
+  openThreadOnStart: Schema.optionalKey(Schema.Boolean),
   item: Item,
   threadId: Schema.String,
   runId: Schema.String,
